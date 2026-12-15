@@ -37,6 +37,12 @@
       "default": "./build/fastly-fanout/index.js"
     }
   },
+  "imports": {
+    "#debug": {
+      "node": "debug",
+      "default": "./build/utilities/debug-noop.js"
+    }
+  },
   "files": [
     "build/**/*"
   ],
