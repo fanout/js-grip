@@ -1,10 +1,13 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
 import * as jose from 'jose';
-import { validateSig } from '../../../src/index.js';
+import { JwkKey, PemKey, validateSig } from '../../../src/index.js';
 import {
+    SAMPLEKEY_EC_PUBLIC_JWK,
     SAMPLEKEY_EC_PUBLIC_PEM,
+    SAMPLEKEY_HMAC_JWK,
     SAMPLEKEY_RSA_PRIVATE_PEM,
+    SAMPLEKEY_RSA_PUBLIC_JWK,
     SAMPLEKEY_RSA_PUBLIC_PEM,
 } from '../sampleKeys.js';
 
@@ -151,6 +154,119 @@ describe('utilities/jwt', () => {
                 const token = await signJwt.sign(privateKey1);
 
                 assert.ok(!await validateSig(token, SAMPLEKEY_RSA_PUBLIC_PEM, 'foo'));
+            });
+        });
+        describe('Using JWK keys', () => {
+            let rsaPrivateKey: jose.KeyLike;
+            let hmacSecret: Uint8Array;
+            before(async () => {
+                rsaPrivateKey = await jose.importPKCS8(SAMPLEKEY_RSA_PRIVATE_PEM, 'RS256');
+                hmacSecret = await jose.importJWK(SAMPLEKEY_HMAC_JWK as jose.JWK, 'HS256') as Uint8Array;
+            });
+            it('validates an RS256 token with an RSA JWK key', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'RS256' })
+                    .setExpirationTime('1h')
+                    .sign(rsaPrivateKey);
+
+                assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK)), true);
+                assert.strictEqual(await validateSig(token, JSON.stringify(SAMPLEKEY_RSA_PUBLIC_JWK)), true);
+            });
+            it('validates an HS256 token with an HMAC JWK key', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .setExpirationTime('1h')
+                    .sign(hmacSecret);
+
+                assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_HMAC_JWK)), true);
+            });
+            it('does not validate an expired RS256 token with an RSA JWK key', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'RS256' })
+                    .setExpirationTime('-1h')
+                    .sign(rsaPrivateKey);
+
+                assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK)), false);
+            });
+            it('does not validate an RS256 token with an RSA JWK key if the iss does not match', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello', 'iss': 'bar' })
+                    .setProtectedHeader({ alg: 'RS256' })
+                    .setExpirationTime('1h')
+                    .sign(rsaPrivateKey);
+
+                assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK), 'foo'), false);
+            });
+        });
+        describe('Token that does not match the key', () => {
+            let rsaPrivateKey: jose.KeyLike;
+            let hs256Token: string;
+            let rs256Token: string;
+            before(async () => {
+                rsaPrivateKey = await jose.importPKCS8(SAMPLEKEY_RSA_PRIVATE_PEM, 'RS256');
+                hs256Token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .setExpirationTime('1h')
+                    .sign(textEncoder.encode('key=='));
+                rs256Token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'RS256' })
+                    .setExpirationTime('1h')
+                    .sign(rsaPrivateKey);
+            });
+            it('returns false for an HS256 token with an EC PEM key', async () => {
+                assert.strictEqual(await validateSig(hs256Token, SAMPLEKEY_EC_PUBLIC_PEM), false);
+            });
+            it('returns false for an RS256 token with an EC PEM key', async () => {
+                assert.strictEqual(await validateSig(rs256Token, SAMPLEKEY_EC_PUBLIC_PEM), false);
+            });
+            it('returns false for an HS256 token with an RSA PEM key', async () => {
+                assert.strictEqual(await validateSig(hs256Token, SAMPLEKEY_RSA_PUBLIC_PEM), false);
+            });
+            it('returns false for an HS256 token with an EC JWK key', async () => {
+                assert.strictEqual(await validateSig(hs256Token, new JwkKey(SAMPLEKEY_EC_PUBLIC_JWK)), false);
+            });
+            it('returns false for an RS256 token with an EC JWK key', async () => {
+                assert.strictEqual(await validateSig(rs256Token, new JwkKey(SAMPLEKEY_EC_PUBLIC_JWK)), false);
+            });
+            it('returns false for an RS256 token with an HMAC JWK key', async () => {
+                assert.strictEqual(await validateSig(rs256Token, new JwkKey(SAMPLEKEY_HMAC_JWK)), false);
+            });
+            it('returns false for a token with an alg that is not supported', async () => {
+                const header = Buffer.from(JSON.stringify({ alg: 'XYZ', typ: 'JWT' })).toString('base64url');
+                const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+                const token = `${header}.${payload}.c2ln`;
+                assert.strictEqual(await validateSig(token, SAMPLEKEY_RSA_PUBLIC_PEM), false);
+                assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK)), false);
+            });
+            it('returns false if the key import for the token\'s alg throws', async () => {
+                // jose for Node.js imports a key for any alg. jose for WebCrypto runtimes
+                // throws when the alg does not match the key. These keys throw in the same way.
+                class StrictPemKey extends PemKey {
+                    override async getKeyLike(alg: string) {
+                        if (alg !== 'ES256') {
+                            throw new jose.errors.JOSENotSupported(`alg ${alg} not supported`);
+                        }
+                        return super.getKeyLike(alg);
+                    }
+                }
+                class StrictJwkKey extends JwkKey {
+                    override async getSecretOrKeyLike(alg?: string) {
+                        if (alg !== 'ES256') {
+                            throw new jose.errors.JOSENotSupported(`alg ${alg} not supported`);
+                        }
+                        return super.getSecretOrKeyLike(alg);
+                    }
+                }
+                const pemKey = new StrictPemKey(SAMPLEKEY_EC_PUBLIC_PEM);
+                const jwkKey = new StrictJwkKey(SAMPLEKEY_EC_PUBLIC_JWK);
+                assert.strictEqual(await validateSig(hs256Token, pemKey), false);
+                assert.strictEqual(await validateSig(rs256Token, pemKey), false);
+                assert.strictEqual(await validateSig(hs256Token, jwkKey), false);
+                assert.strictEqual(await validateSig(rs256Token, jwkKey), false);
+            });
+            it('returns false for a token that is not a JWT', async () => {
+                assert.strictEqual(await validateSig('not-a-jwt', SAMPLEKEY_RSA_PUBLIC_PEM), false);
+                assert.strictEqual(await validateSig('not-a-jwt', new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK)), false);
+                assert.strictEqual(await validateSig('not-a-jwt', 'key=='), false);
             });
         });
     });
