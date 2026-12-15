@@ -1,10 +1,21 @@
-import { jspack } from 'jspack';
 import { type IWebSocketEvent } from './IWebSocketEvent.js';
 import { createWebSocketControlMessage, concatUint8Arrays } from '../../utilities/index.js';
 import { WebSocketEvent } from './WebSocketEvent.js';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
+
+// Encodes a WebSocket close code as a 2-byte big-endian unsigned integer.
+// The value is clamped to the range 0-65535, and a fractional part is dropped.
+function encodeCloseCode(code: number) {
+    const value = code < 0 ? 0 : code > 0xffff ? 0xffff : code;
+    return new Uint8Array([(value >> 8) & 0xff, value & 0xff]);
+}
+
+// Decodes a 2-byte big-endian unsigned integer.
+function decodeCloseCode(octets: Uint8Array) {
+    return (octets[0] << 8) | octets[1];
+}
 
 export class WebSocketContext {
     id: string;
@@ -113,7 +124,7 @@ export class WebSocketContext {
         if (type === 'CLOSE') {
             const { content } = e;
             if (content instanceof Uint8Array && content.length === 2) {
-                this.closeCode = jspack.Unpack('>H', [...content])[0];
+                this.closeCode = decodeCloseCode(content);
             }
             return null;
         } else {
@@ -172,10 +183,7 @@ export class WebSocketContext {
             events.push(event);
         }
         if (this.closed) {
-            const octets = jspack.Pack('>H', [this.outCloseCode ?? 0]);
-            if (octets) {
-                events.push(new WebSocketEvent('CLOSE', new Uint8Array(octets)));
-            }
+            events.push(new WebSocketEvent('CLOSE', encodeCloseCode(this.outCloseCode ?? 0)));
         }
         return events;
     }
