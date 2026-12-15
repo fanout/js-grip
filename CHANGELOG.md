@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [unreleased]
 
+### Added
+
+- `getVerifyComponents()`: Gets the verify key and the verify issuer from one GRIP configuration. It uses the same rules as `PublisherClient`.
+- `evaluateGripSig()`: Gets `isProxied`, `isSigned`, and `needsSigned` from a `Grip-Sig` header and a list of verify components. It uses the same rules as `Publisher.validateGripSig()`.
+
 ### Fixed
 
 - `validateSig()` now rejects a token that has no `exp` (expiration) claim. Pushpin and the Python and Ruby GRIP libraries also reject such a token.
