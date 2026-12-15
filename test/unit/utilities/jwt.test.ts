@@ -156,6 +156,56 @@ describe('utilities/jwt', () => {
                 assert.ok(!await validateSig(token, SAMPLEKEY_RSA_PUBLIC_PEM, 'foo'));
             });
         });
+        describe('exp claim', () => {
+            let rsaPrivateKey: jose.KeyLike;
+            before(async () => {
+                rsaPrivateKey = await jose.importPKCS8(SAMPLEKEY_RSA_PRIVATE_PEM, 'RS256');
+            });
+            it('validates an HS256 token that has exp', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .setExpirationTime('1h')
+                    .sign(textEncoder.encode('key=='));
+
+                assert.strictEqual(await validateSig(token, 'key=='), true);
+            });
+            it('does not validate an HS256 token that has no exp', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .sign(textEncoder.encode('key=='));
+
+                assert.strictEqual(await validateSig(token, 'key=='), false);
+            });
+            it('does not validate an HS256 token that has no exp, with a matching iss', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello', 'iss': 'foo' })
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .sign(textEncoder.encode('key=='));
+
+                assert.strictEqual(await validateSig(token, 'key==', 'foo'), false);
+            });
+            it('does not validate an RS256 token that has no exp, with a PEM key', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'RS256' })
+                    .sign(rsaPrivateKey);
+
+                assert.strictEqual(await validateSig(token, SAMPLEKEY_RSA_PUBLIC_PEM), false);
+            });
+            it('does not validate an RS256 token that has no exp, with a JWK key', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'RS256' })
+                    .sign(rsaPrivateKey);
+
+                assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK)), false);
+            });
+            it('does not validate an RS256 token that has no exp, with a KeyLike key', async () => {
+                const token = await new jose.SignJWT({ 'claim': 'hello' })
+                    .setProtectedHeader({ alg: 'RS256' })
+                    .sign(rsaPrivateKey);
+                const publicKey = await jose.importSPKI(SAMPLEKEY_RSA_PUBLIC_PEM, 'RS256');
+
+                assert.strictEqual(await validateSig(token, publicKey), false);
+            });
+        });
         describe('Using JWK keys', () => {
             let rsaPrivateKey: jose.KeyLike;
             let hmacSecret: Uint8Array;
