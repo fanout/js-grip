@@ -8,7 +8,12 @@ import {
 import { type IPublisherClient } from './IPublisherClient.js';
 import { type IGripConfig } from './IGripConfig.js';
 import { PublisherClient, PublisherClientOptions } from './PublisherClient.js';
-import { parseGripUri, validateSig } from '../utilities/index.js';
+import {
+    evaluateGripSig,
+    parseGripUri,
+    type ValidateGripSigResult,
+    type VerifyComponents,
+} from '../utilities/index.js';
 
 /**
  * @deprecated
@@ -19,12 +24,6 @@ export type GripConfig = string | IGripConfig;
 
 export type PublisherOptions = PublisherClientOptions & {
     prefix?: string,
-};
-
-export type ValidateGripSigResult = {
-    isProxied: boolean,
-    needsSigned: boolean,
-    isSigned: boolean,
 };
 
 // The Publisher class allows consumers to easily publish HTTP response
@@ -110,55 +109,15 @@ export class Publisher {
     }
 
     async validateGripSig(gripSigHeaderValue: string | null): Promise<ValidateGripSigResult> {
-        let isProxied = false;
-        let needsSigned = false;
-        let isSigned = false;
-
-        if (gripSigHeaderValue == null || this.clients.length === 0) {
-            return {
-                isProxied,
-                needsSigned,
-                isSigned,
-            };
-        }
-
-        let signatureValidated = false;
-
-        // The value needs to be appropriately signed if all the publisher clients
-        // have a "verify key".
-        needsSigned = true;
-
-        for (const client of this.clients) {
-            const verifyKey = client.getVerifyKey?.();
-            if (verifyKey == null) {
-                needsSigned = false;
-                break;
-            }
-
-            // We only need to validate the signature for one client
-            if (!signatureValidated) {
-                const verifyIss = client.getVerifyIss?.();
-                if (verifyIss == null) {
-                    signatureValidated = await validateSig(gripSigHeaderValue, verifyKey);
-                } else {
-                    signatureValidated = await validateSig(gripSigHeaderValue, verifyKey, verifyIss);
-                }
-            }
-        }
-
-        if (needsSigned) {
-            if (signatureValidated) {
-                isProxied = true;
-                isSigned = true;
-            }
-        } else {
-            isProxied = true;
-        }
-
-        return {
-            isProxied,
-            needsSigned,
-            isSigned,
-        };
+        // The getters call the client methods only when evaluateGripSig reads the values.
+        const verifiers: VerifyComponents[] = this.clients.map((client) => ({
+            get verifyKey() {
+                return client.getVerifyKey?.();
+            },
+            get verifyIss() {
+                return client.getVerifyIss?.();
+            },
+        }));
+        return evaluateGripSig(gripSigHeaderValue, verifiers);
     }
 }

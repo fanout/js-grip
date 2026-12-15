@@ -1,7 +1,10 @@
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
+import * as jose from 'jose';
 import {
     type IGripConfig,
+    type VerifyComponents,
+    evaluateGripSig,
     getVerifyComponents,
     JwkKey,
     PemKey,
@@ -134,6 +137,101 @@ describe('utilities/gripSig', () => {
                 verifyKey: textEncoder.encode('key=='),
             });
             assertSameAsPublisherClient(config);
+        });
+    });
+
+    describe('#evaluateGripSig', () => {
+        const key1 = textEncoder.encode('key1');
+        const key2 = textEncoder.encode('key2');
+        let tokenKey1: string;
+        let tokenKey2: string;
+        let tokenKey2IssFoo: string;
+        let tokenRs256: string;
+        before(async () => {
+            const sign = (key: Uint8Array, payload: jose.JWTPayload = {}) =>
+                new jose.SignJWT(payload)
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .setExpirationTime('1h')
+                    .sign(key);
+            tokenKey1 = await sign(key1);
+            tokenKey2 = await sign(key2);
+            tokenKey2IssFoo = await sign(key2, { iss: 'foo' });
+            const rsaPrivateKey = await jose.importPKCS8(SAMPLEKEY_RSA_PRIVATE_PEM, 'RS256');
+            tokenRs256 = await new jose.SignJWT({})
+                .setProtectedHeader({ alg: 'RS256' })
+                .setExpirationTime('1h')
+                .sign(rsaPrivateKey);
+        });
+
+        const notProxied = { isProxied: false, needsSigned: false, isSigned: false };
+        const proxiedNotSigned = { isProxied: true, needsSigned: false, isSigned: false };
+        const signed = { isProxied: true, needsSigned: true, isSigned: true };
+        const badSignature = { isProxied: false, needsSigned: true, isSigned: false };
+
+        it('returns not proxied when there is no header', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(undefined, [{ verifyKey: key1 }]), notProxied);
+            assert.deepStrictEqual(await evaluateGripSig(null, [{ verifyKey: key1 }]), notProxied);
+            assert.deepStrictEqual(await evaluateGripSig(undefined, [{}]), notProxied);
+        });
+        it('returns not proxied when there are no verifiers', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey1, []), notProxied);
+            assert.deepStrictEqual(await evaluateGripSig('value', []), notProxied);
+        });
+        it('returns signed when all verifiers have keys and the first one accepts the signature', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey1, [{ verifyKey: key1 }, { verifyKey: key2 }]), signed);
+        });
+        it('returns signed when all verifiers have keys and the second one accepts the signature', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey2, [{ verifyKey: key1 }, { verifyKey: key2 }]), signed);
+        });
+        it('returns needsSigned and not proxied when no verifier accepts the signature', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey2, [{ verifyKey: key1 }]), badSignature);
+            assert.deepStrictEqual(await evaluateGripSig('value', [{ verifyKey: key1 }, { verifyKey: key2 }]), badSignature);
+            assert.deepStrictEqual(await evaluateGripSig('', [{ verifyKey: key1 }]), badSignature);
+        });
+        it('returns needsSigned and not proxied when the alg of the token does not match the key', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(tokenRs256, [{ verifyKey: key1 }]), badSignature);
+        });
+        it('checks verifyIss when it is set', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey2IssFoo, [{ verifyKey: key2, verifyIss: 'foo' }]), signed);
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey2IssFoo, [{ verifyKey: key2, verifyIss: 'bar' }]), badSignature);
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey2, [{ verifyKey: key2, verifyIss: 'foo' }]), badSignature);
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey2IssFoo, [{ verifyKey: key2 }]), signed);
+        });
+        it('returns proxied and not signed when one verifier has no key', async () => {
+            assert.deepStrictEqual(await evaluateGripSig('value', [{}]), proxiedNotSigned);
+            assert.deepStrictEqual(await evaluateGripSig('value', [{ verifyIss: 'foo' }]), proxiedNotSigned);
+            assert.deepStrictEqual(await evaluateGripSig('value', [{ verifyKey: key1 }, {}]), proxiedNotSigned);
+            assert.deepStrictEqual(await evaluateGripSig('value', [{}, { verifyKey: key1 }]), proxiedNotSigned);
+        });
+        it('returns proxied and not signed when one verifier has no key, also when another verifier accepts the signature', async () => {
+            assert.deepStrictEqual(await evaluateGripSig(tokenKey1, [{ verifyKey: key1 }, {}]), proxiedNotSigned);
+        });
+        it('reads the verifiers in order, and stops at the first verifier without a key', async () => {
+            const reads: string[] = [];
+            const verifier = (name: string, verifyKey?: Uint8Array): VerifyComponents => ({
+                get verifyKey() {
+                    reads.push(`${name}.verifyKey`);
+                    return verifyKey;
+                },
+                get verifyIss() {
+                    reads.push(`${name}.verifyIss`);
+                    return undefined;
+                },
+            });
+            const result = await evaluateGripSig(tokenKey1, [
+                verifier('a', key2),
+                verifier('b', key1),
+                verifier('c', key2),
+                verifier('d'),
+                verifier('e', key1),
+            ]);
+            assert.deepStrictEqual(result, proxiedNotSigned);
+            assert.deepStrictEqual(reads, [
+                'a.verifyKey', 'a.verifyIss',
+                'b.verifyKey', 'b.verifyIss',
+                'c.verifyKey',
+                'd.verifyKey',
+            ]);
         });
     });
 });
