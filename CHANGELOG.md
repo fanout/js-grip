@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Set `"sideEffects": false` in `package.json`. Bundlers can now remove the modules that your code does not use.
 - Removed the `jspack` dependency. The library now encodes and decodes WebSocket close codes with its own code.
 - Debug logging does nothing when the `node` import condition is not set, for example on Fastly Compute. The library loads the `debug` package only when this condition is set, for example on Node.js.
+- Compile the unit tests with `tsc` and run them with `node --test`. The tests now run on Node.js 24 and later.
 
 ## [4.4.0] - 2026-02-12
 
