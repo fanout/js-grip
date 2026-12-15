@@ -1,15 +1,9 @@
-import * as jose from 'jose';
 import * as Auth from '../auth/index.js';
-import { isSymmetricSecret, loadKey, JwkKey, PemKey } from '../utilities/index.js';
+import { getVerifyComponents, loadKey, type VerifyComponents } from '../utilities/index.js';
 import { PublishException } from './PublishException.js';
 import { type IItem } from '../data/index.js';
 import { type IGripConfig } from './IGripConfig.js';
 import { type IPublisherClient } from './IPublisherClient.js';
-
-export type VerifyComponents = {
-    verifyIss?: string;
-    verifyKey?: Uint8Array | jose.KeyLike | PemKey | JwkKey;
-}
 
 export type PublisherClientOptions = {
     fetch?: typeof fetch,
@@ -33,7 +27,7 @@ export class PublisherClient implements IPublisherClient {
     public options: PublisherClientOptions;
 
     constructor(gripConfig: IGripConfig, options?: PublisherClientOptions) {
-        let { control_uri: controlUri, control_iss: iss, user, pass, key: keyValue, verify_key: verifyKeyValue, verify_iss: verifyIss } = gripConfig;
+        const { control_uri: controlUri, control_iss: iss, user, pass, key: keyValue } = gripConfig;
 
         const url = new URL(controlUri);
         if (!url.pathname.endsWith('/')) {
@@ -49,26 +43,13 @@ export class PublisherClient implements IPublisherClient {
         if (iss != null) {
             const key = keyValue != null ? loadKey(keyValue) : new Uint8Array();
             this._auth = new Auth.Jwt({ iss }, key);
-
-            // For backwards-compatibility reasons, if JWT authorization is used with a
-            // symmetric secret and if `verify_key` is not provided, then `key` will also
-            // be used as the `verify_key` value as well.
-            if (isSymmetricSecret(key) && verifyKeyValue == null) {
-                verifyKeyValue = keyValue;
-            }
         } else if (typeof keyValue === 'string') {
             this._auth = new Auth.Bearer(keyValue);
         } else if (user != null && pass != null) {
             this._auth = new Auth.Basic(user, pass);
         }
 
-        if (verifyIss != null || verifyKeyValue != null) {
-            const verifyKey = verifyKeyValue != null ? loadKey(verifyKeyValue) : undefined;
-            this._verifyComponents = {
-                verifyIss,
-                verifyKey,
-            };
-        }
+        this._verifyComponents = getVerifyComponents(gripConfig);
 
         this.options = options ?? {};
     }
