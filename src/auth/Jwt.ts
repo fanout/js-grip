@@ -6,10 +6,10 @@ import { type IAuth } from './IAuth.js';
 // JSON web token information in the form of a claim and corresponding key.
 export class Jwt implements IAuth {
     private readonly _claim: Record<string, string>;
-    private readonly _key: Uint8Array | jose.KeyLike | PemKey | JwkKey;
+    private readonly _key: Uint8Array | CryptoKey | PemKey | JwkKey;
     private readonly _alg?: string;
 
-    constructor(claim: Record<string, string>, key: Uint8Array | jose.KeyLike | PemKey | JwkKey, alg?: string) {
+    constructor(claim: Record<string, string>, key: Uint8Array | CryptoKey | PemKey | JwkKey, alg?: string) {
         // Initialize with the specified claim and key.
         this._claim = claim;
         this._key = key;
@@ -22,7 +22,7 @@ export class Jwt implements IAuth {
         const key = this._key;
         let alg = this._alg ?? (isSymmetricSecret(key) ? 'HS256' : 'RS256');
 
-        let signKey: Uint8Array | jose.KeyLike;
+        let signKey: Uint8Array | CryptoKey;
         if (key instanceof JwkKey) {
             signKey = await key.getSecretOrKeyLike(alg);
         } else if (key instanceof PemKey) {
