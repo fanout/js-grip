@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [unreleased]
 
+### Added
+
+- `getVerifyComponents()`: Gets the verify key and the verify issuer from one GRIP configuration. It uses the same rules as `PublisherClient`.
+- `evaluateGripSig()`: Gets `isProxied`, `isSigned`, and `needsSigned` from a `Grip-Sig` header and a list of verify components. It uses the same rules as `Publisher.validateGripSig()`.
+
+### Fixed
+
+- `validateSig()` now rejects a token that has no `exp` (expiration) claim. Pushpin and the Python and Ruby GRIP libraries also reject such a token.
+- `validateSig()` now returns `false` when the `alg` of the token does not match the key. Before, it could throw an error on runtimes that use WebCrypto, for example Fastly Compute.
+
+### Changed
+
+- Set `"sideEffects": false` in `package.json`. Bundlers can now remove the modules that your code does not use.
+- Removed the `jspack` dependency. The library now encodes and decodes WebSocket close codes with its own code.
+- Debug logging does nothing when the `node` import condition is not set, for example on Fastly Compute. The library loads the `debug` package only when this condition is set, for example on Node.js.
+- Compile the unit tests with `tsc` and run them with `node --test`. The tests now run on Node.js 24 and later.
+
 ## [4.4.0] - 2026-02-12
 
 ### Added

@@ -5,6 +5,7 @@ import assert from 'node:assert';
 import * as jose from 'jose';
 import {
     type IItem,
+    type IPublisherClient,
     Item,
     Auth,
     PublisherClient,
@@ -540,6 +541,61 @@ describe('Publisher', () => {
                 });
                 it('returns false for isSigned', () => {
                     assert.strictEqual(proxyStatus.isSigned, true);
+                });
+            });
+        });
+        describe('When clients are custom IPublisherClient objects', () => {
+            it('calls the client methods in order, and stops at the first client without a verify key', async () => {
+                const calls: string[] = [];
+                const client = (name: string, verifyKey?: Uint8Array): IPublisherClient => ({
+                    getVerifyKey() {
+                        calls.push(`${name}.getVerifyKey`);
+                        return verifyKey;
+                    },
+                    getVerifyIss() {
+                        calls.push(`${name}.getVerifyIss`);
+                        return undefined;
+                    },
+                    async publish() {},
+                });
+                const token = await new jose.SignJWT({})
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .setExpirationTime('1h')
+                    .sign(textEncoder.encode('key1'));
+
+                const publisher = new Publisher();
+                publisher.addClient(client('a', textEncoder.encode('key2')));
+                publisher.addClient(client('b', textEncoder.encode('key1')));
+                publisher.addClient(client('c', textEncoder.encode('key2')));
+                publisher.addClient(client('d'));
+                publisher.addClient(client('e', textEncoder.encode('key1')));
+
+                assert.deepStrictEqual(await publisher.validateGripSig(null), {
+                    isProxied: false,
+                    needsSigned: false,
+                    isSigned: false,
+                });
+                assert.deepStrictEqual(calls, []);
+
+                assert.deepStrictEqual(await publisher.validateGripSig(token), {
+                    isProxied: true,
+                    needsSigned: false,
+                    isSigned: false,
+                });
+                assert.deepStrictEqual(calls, [
+                    'a.getVerifyKey', 'a.getVerifyIss',
+                    'b.getVerifyKey', 'b.getVerifyIss',
+                    'c.getVerifyKey',
+                    'd.getVerifyKey',
+                ]);
+            });
+            it('accepts a client that has no verify methods', async () => {
+                const publisher = new Publisher();
+                publisher.addClient({ async publish() {} });
+                assert.deepStrictEqual(await publisher.validateGripSig('value'), {
+                    isProxied: true,
+                    needsSigned: false,
+                    isSigned: false,
                 });
             });
         });

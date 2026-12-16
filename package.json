@@ -16,6 +16,7 @@
   ],
   "main": "./build/index.js",
   "types": "./build/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "node": {
@@ -36,9 +37,14 @@
       "default": "./build/fastly-fanout/index.js"
     }
   },
+  "imports": {
+    "#debug": {
+      "node": "debug",
+      "default": "./build/utilities/debug-noop.js"
+    }
+  },
   "files": [
-    "build/**/*",
-    "types/**/*"
+    "build/**/*"
   ],
   "scripts": {
     "prepack": "npm run build",
@@ -48,7 +54,8 @@
     "build-package:compile": "tsc --build tsconfig.build.json",
     "coverage": "c8 npm test",
     "test": "npm run test:unit",
-    "test:unit": "glob -c \"node --loader ts-node/esm --no-warnings=ExperimentalWarning --test\" \"./test/**/*.test.ts\""
+    "test:unit": "npm run test:unit:compile && glob -c \"node --enable-source-maps --test\" \"./build-test/test/**/*.test.js\"",
+    "test:unit:compile": "rimraf build-test && tsc -p tsconfig.test.json"
   },
   "repository": {
     "type": "git",
@@ -72,13 +79,11 @@
     "c8": "^8.0.1",
     "glob-bin": "^1.1.0",
     "rimraf": "^3.0.2",
-    "ts-node": "^10.9.2",
     "typescript": "^5.2.2"
   },
   "dependencies": {
     "debug": "^4.3.4",
-    "jose": "^5.2.2",
-    "jspack": "0.0.4"
+    "jose": "^5.2.2"
   },
   "engines": {
     "node": ">= 16"

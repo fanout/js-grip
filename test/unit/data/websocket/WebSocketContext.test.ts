@@ -1,6 +1,5 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { jspack } from 'jspack';
 import { WebSocketContext, WebSocketEvent } from '../../../../src/index.js';
 
 const textEncoder = new TextEncoder();
@@ -86,9 +85,7 @@ describe('WebSocketContext', () => {
 	});
 	describe('close', () => {
 		it('can handle a CLOSE message', () => {
-			const data = jspack.Pack('>H', [100]);
-			assert.ok(data);
-			const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', new Uint8Array(data))]);
+			const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', new Uint8Array([0, 100]))]);
 			assert.ok(!ws.isOpening());
 			assert.ok(ws.canRecv());
 			const msg = ws.recv();
@@ -102,6 +99,72 @@ describe('WebSocketContext', () => {
 			assert.ok(!ws.closed);
 			ws.close(100);
 			assert.strictEqual(ws.outCloseCode, 100);
+		});
+		it('decodes the close code as a 2-byte big-endian value', () => {
+			for (const [octets, code] of [
+				[[0, 0], 0],
+				[[3, 232], 1000],
+				[[3, 243], 1011],
+				[[15, 160], 4000],
+				[[255, 255], 65535],
+			] as [number[], number][]) {
+				const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', new Uint8Array(octets))]);
+				assert.strictEqual(ws.recv(), null);
+				assert.strictEqual(ws.closeCode, code);
+			}
+		});
+		it('does not set the close code if the CLOSE content is not 2 bytes', () => {
+			for (const content of [
+				undefined,
+				new Uint8Array([]),
+				new Uint8Array([3]),
+				new Uint8Array([3, 232, 65, 66]),
+				'\x03\xe8',
+			]) {
+				const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', content)]);
+				assert.strictEqual(ws.recv(), null);
+				assert.strictEqual(ws.closeCode, null);
+			}
+		});
+		it('encodes the close code as a 2-byte big-endian value', () => {
+			for (const [code, octets] of [
+				[undefined, [0, 0]],
+				[0, [0, 0]],
+				[1, [0, 1]],
+				[1000, [3, 232]],
+				[1011, [3, 243]],
+				[4000, [15, 160]],
+				[65535, [255, 255]],
+			] as [number | undefined, number[]][]) {
+				const ws = new WebSocketContext('conn-1', {}, []);
+				ws.close(code);
+				const events = ws.getOutgoingEvents();
+				assert.strictEqual(events.length, 1);
+				assert.strictEqual(events[0].getType(), 'CLOSE');
+				assert.deepStrictEqual(events[0].getContent(), new Uint8Array(octets));
+			}
+		});
+		it('clamps and truncates out-of-range close codes when it encodes them', () => {
+			for (const [code, octets] of [
+				[65536, [255, 255]],
+				[70000, [255, 255]],
+				[2 ** 32, [255, 255]],
+				[Infinity, [255, 255]],
+				[-1, [0, 0]],
+				[-65537, [0, 0]],
+				[-Infinity, [0, 0]],
+				[-0.5, [0, 0]],
+				[1.5, [0, 1]],
+				[1000.9, [3, 232]],
+				[NaN, [0, 0]],
+			] as [number, number[]][]) {
+				const ws = new WebSocketContext('conn-1', {}, []);
+				ws.close(code);
+				const events = ws.getOutgoingEvents();
+				assert.strictEqual(events.length, 1);
+				assert.strictEqual(events[0].getType(), 'CLOSE');
+				assert.deepStrictEqual(events[0].getContent(), new Uint8Array(octets), `close code ${code}`);
+			}
 		});
 	});
 	describe('disconnect', () => {
