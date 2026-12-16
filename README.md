@@ -710,11 +710,11 @@ Class `Publisher`
 | `async publishFormats(channel, formats, id?, prevId?)`   | Publish an item to the specified channel by building it from the provided formats.                  |
 | `async publishHttpResponse(channel, data, id?, prevId?)` | Publish an HTTP response format message to the specified channel, with optional ID and previous ID. |
 | `async publishHttpStream(channel, item)`                 | Publish an HTTP stream format message to the specified channel, with optional ID and previous ID.   |
+| `async publishItems(entries)`                            | Publish a list of `{ channel, item }` entries, in as few requests as possible.                      |
+| `async publishItems(channel, items)`                     | Publish a list of items to one channel, in as few requests as possible.                             |
 | `applyConfig(configs)`                                   | Advanced: Apply an additional GRIP proxy based on the specified GRIP config.                        |
 | `applyConfigs(configs)`                                  | Advanced: Apply additional clients based on specified GRIP configs.                                 |
 | `addClient(client)`                                      | Advanced: Add a `IPublisherClient` instance that you have configured on your own.                   |
-| `async publishItems(entries)`                            | Publish a list of `{ channel, item }` entries, in as few requests as possible.                      |
-| `async publishItems(channel, items)`                     | Publish a list of items to one channel, in as few requests as possible.                             |
 | `async publish(channel, item)`                           | Advanced: Publish an item to the specified channel.                                                 |
 
 The constructor and `applyConfigs` methods accept either a single object, or an array of objects that implement

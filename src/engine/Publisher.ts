@@ -5,9 +5,10 @@ import {
     HttpResponseFormat,
     HttpStreamFormat,
 } from '../data/index.js';
-import { type IPublisherClient } from './IPublisherClient.js';
+import { type IPublisherClient, type PublishEntry } from './IPublisherClient.js';
+import { validateMaxRequestBytes } from './validateMaxRequestBytes.js';
 import { type IGripConfig } from './IGripConfig.js';
-import { PublisherClient, type PublisherClientOptions, type PublishEntry } from './PublisherClient.js';
+import { PublisherClient, type PublisherClientOptions } from './PublisherClient.js';
 import {
     evaluateGripSig,
     parseGripUri,
@@ -34,6 +35,7 @@ export class Publisher {
     public prefix: string | undefined;
 
     constructor(config?: GripConfig | GripConfig[], publisherOptions?: PublisherOptions) {
+        validateMaxRequestBytes(publisherOptions?.maxRequestBytes);
         this.applyConfigs(config ?? [], publisherOptions);
         this.prefix = publisherOptions?.prefix;
     }
@@ -81,10 +83,10 @@ export class Publisher {
     // A client that has no publishItems method gets one publish call for each entry, one after the other.
     // This function returns a promise which is resolved when the publish is complete,
     // or rejected with an exception describing the failure if the publish fails.
-    publishItems(entries: PublishEntry[]): Promise<void>;
-    publishItems(channel: string, items: IItem[]): Promise<void>;
-    async publishItems(entriesOrChannel: PublishEntry[] | string, items?: IItem[]): Promise<void> {
-        const source: PublishEntry[] = typeof entriesOrChannel === 'string'
+    publishItems(entries: readonly PublishEntry[]): Promise<void>;
+    publishItems(channel: string, items: readonly IItem[]): Promise<void>;
+    async publishItems(entriesOrChannel: readonly PublishEntry[] | string, items?: readonly IItem[]): Promise<void> {
+        const source: readonly PublishEntry[] = typeof entriesOrChannel === 'string'
             ? (items ?? []).map((item) => ({ channel: entriesOrChannel, item }))
             : entriesOrChannel;
         const entries = source.map(({ channel, item }) => ({ channel: (this.prefix ?? '') + channel, item }));

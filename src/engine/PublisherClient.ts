@@ -3,17 +3,13 @@ import { getVerifyComponents, loadKey, type VerifyComponents } from '../utilitie
 import { PublishException } from './PublishException.js';
 import { type IItem } from '../data/index.js';
 import { type IGripConfig } from './IGripConfig.js';
-import { type IPublisherClient } from './IPublisherClient.js';
+import { type IPublisherClient, type PublishEntry } from './IPublisherClient.js';
+import { validateMaxRequestBytes } from './validateMaxRequestBytes.js';
 
 export type PublisherClientOptions = {
     fetch?: typeof fetch,
     // The maximum size, in bytes, of the body of one publish request.
     maxRequestBytes?: number,
-};
-
-export type PublishEntry = {
-    channel: string,
-    item: IItem,
 };
 
 export type PublishContext = {
@@ -63,10 +59,7 @@ export class PublisherClient implements IPublisherClient {
 
         this._verifyComponents = getVerifyComponents(gripConfig);
 
-        const maxRequestBytes = options?.maxRequestBytes;
-        if (maxRequestBytes != null && !(Number.isInteger(maxRequestBytes) && maxRequestBytes > 0)) {
-            throw new RangeError('maxRequestBytes must be a positive integer');
-        }
+        validateMaxRequestBytes(options?.maxRequestBytes);
 
         this.options = options ?? {};
     }
@@ -97,7 +90,7 @@ export class PublisherClient implements IPublisherClient {
     // The requests are sent one after the other. On the first failure, the
     // method throws and sends no more requests. The entries in earlier
     // requests are already published.
-    async publishItems(entries: PublishEntry[]): Promise<void> {
+    async publishItems(entries: readonly PublishEntry[]): Promise<void> {
         if (entries.length === 0) {
             return;
         }

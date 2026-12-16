@@ -335,9 +335,33 @@ describe('Publisher', () => {
             }
         });
         it('throws RangeError for an invalid maxRequestBytes', () => {
-            assert.throws(() => {
-                new Publisher({ control_uri: 'https://www.example.com/' }, { maxRequestBytes: 0 });
-            }, RangeError);
+            for (const value of [0, -1, 1.5, NaN]) {
+                for (const config of [undefined, [], { control_uri: 'https://www.example.com/' }]) {
+                    assert.throws(() => {
+                        new Publisher(config, { maxRequestBytes: value });
+                    }, RangeError);
+                }
+            }
+        });
+        it('does not throw when maxRequestBytes is not set', () => {
+            assert.doesNotThrow(() => {
+                new Publisher(undefined, { maxRequestBytes: undefined });
+            });
+        });
+        it('accepts readonly arrays', async () => {
+            const calls: number[] = [];
+            const publisher = new Publisher();
+            publisher.addClient({
+                async publish() {},
+                async publishItems(entries: readonly PublishEntry[]) {
+                    calls.push(entries.length);
+                },
+            });
+            const items: readonly IItem[] = ['item1', 'item2'] as unknown as IItem[];
+            const entries: readonly PublishEntry[] = [{ channel: 'a', item: items[0] }];
+            await publisher.publishItems(entries);
+            await publisher.publishItems('chan', items);
+            assert.deepStrictEqual(calls, [1, 2]);
         });
     });
     describe('#publishHttpResponse', () => {
