@@ -97,9 +97,15 @@ describe('utilities/jwt', () => {
                 it('returns false for an empty KeyObject secret', async () => {
                     assert.strictEqual(await validateSig(token, createSecretKey(new Uint8Array(0))), false);
                 });
-                it('returns false for an HMAC CryptoKey of length 0', async () => {
-                    const key = { type: 'secret', algorithm: { name: 'HMAC', hash: { name: 'SHA-256' }, length: 0 } };
-                    assert.strictEqual(await validateSig(token, key as unknown as jose.KeyLike), false);
+                it('returns false for an HMAC CryptoKey that reports length 0', async () => {
+                    const secret = new TextEncoder().encode('grip-key');
+                    const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, [ 'verify' ]);
+                    Object.defineProperty(key, 'algorithm', { value: { ...key.algorithm, length: 0 } });
+                    const keyToken = await new jose.SignJWT({ 'claim': 'hello' })
+                      .setProtectedHeader({ alg: 'HS256' })
+                      .setExpirationTime('1h')
+                      .sign(secret);
+                    assert.strictEqual(await validateSig(keyToken, key), false);
                 });
                 it('returns true for an HMAC CryptoKey that is not empty', async () => {
                     const secret = new TextEncoder().encode('grip-key');
