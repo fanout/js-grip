@@ -437,7 +437,7 @@ await publisher.publishItems('news', [
 Notes:
 * A request that is larger than `maxRequestBytes` is split into more requests. See [Maximum request size](#maximum-request-size).
 * The requests go one after the other.
-* If a request fails, `publishItems` throws a `PublishException` and sends no more requests. The items in earlier requests are already published.
+* If a request fails, `publishItems` throws a `PublishError` and sends no more requests. The items in earlier requests are already published.
 * An empty list sends nothing.
 * Set `maxRequestBytes` to at least the size of your largest item.
 

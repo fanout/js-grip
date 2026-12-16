@@ -7,11 +7,11 @@ import {
     type IItem,
     type PublishEntry,
     PublisherClient,
-    PublishException,
+    PublishError,
     encodeBytesToBase64String,
-    PUBLIC_KEY_FASTLY_FANOUT_JWK,
     JwkKey,
 } from '../../../src/index.js';
+import { PUBLIC_KEY_FASTLY_FANOUT_JWK } from '../../../src/fastly-fanout/index.js';
 
 class TestFormat extends Format {
     content: string;
@@ -225,7 +225,7 @@ describe('PublisherClient', () => {
             await assert.rejects(async () => {
                 await pcc.publish('channel', itm);
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, 'fail');
                 return true;
             });
@@ -269,7 +269,7 @@ describe('PublisherClient', () => {
             await assert.rejects(async () => {
                 await pcc.publish('channel', itm);
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, '\"result\"');
                 assert.strictEqual(ex.context.statusCode, 300);
                 return true;
@@ -297,7 +297,7 @@ describe('PublisherClient', () => {
             await assert.rejects(async () => {
                 await pcc.publish('channel', itm);
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, 'Connection closed unexpectedly');
                 assert.strictEqual(ex.context.statusCode, 300);
                 return true;
@@ -392,17 +392,17 @@ describe('PublisherClient', () => {
             await pcc.publishItems([]);
             assert.strictEqual(bodies.length, 0);
         });
-        it('fails with PublishException when the status code is outside 200 range', async () => {
+        it('fails with PublishError when the status code is outside 200 range', async () => {
             const { pcc } = makeRecorder(undefined, () => new Response('result', { status: 500 }));
             await assert.rejects(async () => {
                 await pcc.publishItems(makeEntries(2));
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.context.statusCode, 500);
                 return true;
             });
         });
-        it('fails with PublishException and status code -1 when fetch throws', async () => {
+        it('fails with PublishError and status code -1 when fetch throws', async () => {
             const pcc = new PublisherClient({ control_uri: 'https://www.example.com/' }, {
                 async fetch() {
                     throw new Error('fail');
@@ -411,7 +411,7 @@ describe('PublisherClient', () => {
             await assert.rejects(async () => {
                 await pcc.publishItems(makeEntries(2));
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, 'fail');
                 assert.strictEqual(ex.context.statusCode, -1);
                 return true;
@@ -474,7 +474,7 @@ describe('PublisherClient', () => {
             const { pcc, bodies } = makeRecorder(max, (n) => new Response('no', { status: n === 2 ? 500 : 200 }));
             await assert.rejects(async () => {
                 await pcc.publishItems(entries);
-            }, ex => ex instanceof PublishException);
+            }, ex => ex instanceof PublishError);
             assert.strictEqual(bodies.length, 2);
         });
         it('builds the auth header for each request', async () => {
