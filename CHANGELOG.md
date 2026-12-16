@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** Publishing with an empty JWT secret now fails with a `PublishError`. This also applies when `control_iss` is set and `key` is not set.
 - **Breaking:** The publish functions throw `PublishError` instead of `PublishException`. `PublishError` extends `Error`, and has the same `message` and `context` fields. ([#57](https://github.com/fanout/js-grip/issues/57))
 - **Breaking:** Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
-- `validateSig()` supports HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512. PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them. On Fastly Compute (`@fastly/js-compute` 4.4), EdDSA works, and PS256, PS384, and PS512 do not work.
+- `validateSig()` supports HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512. PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them. On Fastly Compute, EdDSA needs `@fastly/js-compute` 4.1 or later, and PS256, PS384, and PS512 do not work.
 - `validateSig()` rejects a token that has a `crit` header parameter.
 
 ### Removed
@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Import `PUBLIC_KEY_FASTLY_FANOUT_PEM` and `PUBLIC_KEY_FASTLY_FANOUT_JWK` from `@fanoutio/grip/fastly-fanout`.
 - Replace `GripUrlOrConfigs` with `GripConfig | GripConfig[]`.
 - If `verify_key` is a private key, use the public key.
+- If you publish with `control_iss` and no `key` (or an empty `key`), set a `key` that is not empty. Publishing now rejects with a `PublishError`.
+- If you call `PemKey.getKeyLike()` or `JwkKey.getSecretOrKeyLike()`, use the new return types: `Promise<CryptoKey>` and `Promise<Uint8Array | CryptoKey>`.
 - Use Node.js 22 or later. On Fastly Compute, use `@fastly/js-compute` 4.0 or later.
 
 ## [4.5.1] - 2026-12-16
