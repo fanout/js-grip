@@ -6,7 +6,11 @@ function isEmptySecret(key: Uint8Array | jose.KeyLike) {
     if (key instanceof Uint8Array) {
         return key.length === 0;
     }
-    return (key as { symmetricKeySize?: number }).symmetricKeySize === 0;
+    if ((key as { symmetricKeySize?: number }).symmetricKeySize === 0) {
+        return true;
+    }
+    const algorithm = (key as { algorithm?: { name?: string; length?: number } }).algorithm;
+    return algorithm?.name === 'HMAC' && algorithm.length === 0;
 }
 
 // Validate the specified JWT token and key. This method is used to validate
