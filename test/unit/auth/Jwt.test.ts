@@ -109,6 +109,18 @@ describe('auth/Jwt', () => {
         });
     });
 
+    describe('#buildHeader with forms of an oct JWK k value', () => {
+        // These bytes give '+', '/', and '=' in base64.
+        const secret = new Uint8Array([ 0xfb, 0xff, 0xbf, 0x3e, 0x10 ]);
+        for (const k of [ '+/+/PhA=', '+/+/PhA', '-_-_PhA' ]) {
+            it(`signs with k = ${k}`, async () => {
+                const header = await new Auth.Jwt({ iss: 'foo' }, new JwkKey({ kty: 'oct', k })).buildHeader();
+                const result = await jose.jwtVerify(getTokenFromHeader(header), secret, { requiredClaims: [ 'exp' ] });
+                assert.deepStrictEqual(result.protectedHeader, { alg: 'HS256' });
+            });
+        }
+    });
+
     describe('#buildHeader errors', () => {
         it('throws an Error for an empty Uint8Array secret', async () => {
             await assert.rejects(new Auth.Jwt({}, new Uint8Array(0)).buildHeader(), {

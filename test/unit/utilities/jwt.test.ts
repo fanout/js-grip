@@ -408,3 +408,36 @@ describe('utilities/jwt #validateSig does not throw', () => {
         assert.strictEqual(await validateSig(token, key), false);
     });
 });
+
+describe('utilities/jwt #validateSig with forms of an oct JWK k value', () => {
+    // These bytes give '+', '/', and '=' in base64.
+    const secret = new Uint8Array([ 0xfb, 0xff, 0xbf, 0x3e, 0x10 ]);
+    const forms = {
+        'base64 with padding': '+/+/PhA=',
+        'base64 without padding': '+/+/PhA',
+        'base64url': '-_-_PhA',
+        'base64url with padding': '-_-_PhA=',
+    };
+    let token: string;
+    before(async () => {
+        token = await new jose.SignJWT({ 'claim': 'hello' })
+            .setProtectedHeader({ alg: 'HS256' })
+            .setExpirationTime('1h')
+            .sign(secret);
+    });
+    for (const [ name, k ] of Object.entries(forms)) {
+        it(`verifies with k as ${name}`, async () => {
+            assert.deepStrictEqual(await new JwkKey({ kty: 'oct', k }).getSecretOrKeyLike('HS256'), secret);
+            assert.strictEqual(await validateSig(token, new JwkKey({ kty: 'oct', k })), true);
+            assert.strictEqual(await validateSig(token, JSON.stringify({ kty: 'oct', k })), true);
+        });
+    }
+    it('does not verify with an empty k', async () => {
+        assert.strictEqual(await validateSig(token, new JwkKey({ kty: 'oct', k: '' })), false);
+    });
+    it('does not verify a token whose signature is in base64 with padding', async () => {
+        const [ header, payload, signature ] = token.split('.');
+        const base64Signature = Buffer.from(signature, 'base64url').toString('base64');
+        assert.strictEqual(await validateSig(`${header}.${payload}.${base64Signature}`, new JwkKey({ kty: 'oct', k: forms.base64url })), false);
+    });
+});
