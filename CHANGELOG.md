@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** Publishing with an empty JWT secret now fails with a `PublishError`. This also applies when `control_iss` is set and `key` is not set.
 - **Breaking:** The publish functions throw `PublishError` instead of `PublishException`. `PublishError` extends `Error`, and has the same `message` and `context` fields. ([#57](https://github.com/fanout/js-grip/issues/57))
 - **Breaking:** Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
-- `validateSig()` supports HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512. PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports them, and Fastly Compute does not.
+- `validateSig()` supports HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512. PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them. On Fastly Compute (`@fastly/js-compute` 4.4), EdDSA works, and PS256, PS384, and PS512 do not work.
 - `validateSig()` rejects a token that has a `crit` header parameter.
 
 ### Removed
