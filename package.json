@@ -78,14 +78,14 @@
     "@types/node": "^20",
     "c8": "^8.0.1",
     "glob-bin": "^1.1.0",
+    "jose": "^5.2.2",
     "rimraf": "^3.0.2",
     "typescript": "^5.2.2"
   },
   "dependencies": {
-    "debug": "^4.3.4",
-    "jose": "^5.2.2"
+    "debug": "^4.3.4"
   },
   "engines": {
-    "node": ">= 16"
+    "node": ">= 22"
   }
 }
