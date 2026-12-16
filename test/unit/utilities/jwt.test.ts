@@ -1,7 +1,7 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
 import * as jose from 'jose';
-import { createSecretKey } from 'node:crypto';
+import { createPrivateKey, createPublicKey, createSecretKey } from 'node:crypto';
 import { JwkKey, PemKey, validateSig } from '../../../src/index.js';
 import {
     SAMPLEKEY_EC_PUBLIC_JWK,
@@ -369,5 +369,42 @@ describe('utilities/jwt', () => {
                 assert.strictEqual(await validateSig('not-a-jwt', 'key=='), false);
             });
         });
+    });
+});
+
+describe('utilities/jwt #validateSig does not throw', () => {
+    let token: string;
+    before(async () => {
+        token = await new jose.SignJWT({ 'claim': 'hello' })
+            .setProtectedHeader({ alg: 'HS256' })
+            .setExpirationTime('1h')
+            .sign(textEncoder.encode('key=='));
+    });
+    it('returns false for a key that is not valid base64', async () => {
+        assert.strictEqual(await validateSig(token, 'base64:='), false);
+        assert.strictEqual(await validateSig(token, 'base64:a'), false);
+    });
+    it('returns false for a token that is not a string', async () => {
+        for (const value of [ null, undefined, 1, {}, [], new Uint8Array(1) ]) {
+            assert.strictEqual(await validateSig(value as unknown as string, 'key=='), false);
+        }
+    });
+    it('returns false for a key of a type that is not supported', async () => {
+        for (const value of [ null, undefined, 1, true, {}, [], { kty: 'oct', k: 'a2V5PT0' }, () => {} ]) {
+            assert.strictEqual(await validateSig(token, value as unknown as string), false);
+        }
+    });
+    it('returns false for a Node.js KeyObject', async () => {
+        const rsaToken = await new jose.SignJWT({ 'claim': 'hello' })
+            .setProtectedHeader({ alg: 'RS256' })
+            .setExpirationTime('1h')
+            .sign(createPrivateKey(SAMPLEKEY_RSA_PRIVATE_PEM));
+        assert.strictEqual(await validateSig(rsaToken, SAMPLEKEY_RSA_PUBLIC_PEM), true);
+        assert.strictEqual(await validateSig(rsaToken, createPublicKey(SAMPLEKEY_RSA_PUBLIC_PEM) as unknown as CryptoKey), false);
+        assert.strictEqual(await validateSig(token, createSecretKey(textEncoder.encode('key==')) as unknown as CryptoKey), false);
+    });
+    it('returns false for a CryptoKey that does not have the verify usage', async () => {
+        const key = await crypto.subtle.importKey('raw', textEncoder.encode('key=='), { name: 'HMAC', hash: 'SHA-256' }, false, [ 'sign' ]);
+        assert.strictEqual(await validateSig(token, key), false);
     });
 });

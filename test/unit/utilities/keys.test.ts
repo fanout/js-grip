@@ -195,3 +195,47 @@ describe('loadKey', () => {
     assert.ok(loadedKey instanceof JwkKey);
   });
 });
+
+describe('JwkKey alg rules', () => {
+  it('uses a default alg when the JWK has no alg and no alg is given', async () => {
+    const key = await new JwkKey(SAMPLEKEY_EC_PUBLIC_JWK).getSecretOrKeyLike();
+    assert.ok(key instanceof CryptoKey);
+    assert.strictEqual(key.algorithm.name, 'ECDSA');
+    assert.strictEqual((key.algorithm as EcKeyAlgorithm).namedCurve, 'P-256');
+    assert.deepStrictEqual(key.usages, [ 'verify' ]);
+  });
+  it('uses the alg field of the JWK when no alg is given', async () => {
+    const key = await new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'PS384' }).getSecretOrKeyLike();
+    assert.ok(key instanceof CryptoKey);
+    assert.strictEqual(key.algorithm.name, 'RSA-PSS');
+    assert.strictEqual((key.algorithm as RsaHashedKeyAlgorithm).hash.name, 'SHA-384');
+  });
+  it('throws when the alg field of the JWK is not equal to alg', async () => {
+    await assert.rejects(new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'RS384' }).getSecretOrKeyLike('RS256'), TypeError);
+  });
+  it('throws when the alg does not match the key type', async () => {
+    await assert.rejects(new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK).getSecretOrKeyLike('HS256'), TypeError);
+    await assert.rejects(new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK).getSecretOrKeyLike('ES256'));
+    await assert.rejects(new JwkKey(SAMPLEKEY_EC_PUBLIC_JWK).getSecretOrKeyLike('ES384'));
+    await assert.rejects(new JwkKey(SAMPLEKEY_HMAC_JWK).getSecretOrKeyLike('RS256'), TypeError);
+  });
+  it('throws for an alg that is not supported', async () => {
+    await assert.rejects(new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK).getSecretOrKeyLike('none'), TypeError);
+  });
+});
+
+describe('PemKey alg rules', () => {
+  it('throws for an HS alg', async () => {
+    await assert.rejects(new PemKey(SAMPLEKEY_RSA_PUBLIC_PEM).getKeyLike('HS256'), TypeError);
+  });
+  it('throws when the alg does not match the key', async () => {
+    await assert.rejects(new PemKey(SAMPLEKEY_RSA_PUBLIC_PEM).getKeyLike('ES256'));
+    await assert.rejects(new PemKey(SAMPLEKEY_EC_PUBLIC_PEM).getKeyLike('RS256'));
+    await assert.rejects(new PemKey(SAMPLEKEY_EC_PUBLIC_PEM).getKeyLike('ES384'));
+  });
+  it('gives a CryptoKey with the sign usage for a private key', async () => {
+    const key = await new PemKey(SAMPLEKEY_RSA_PRIVATE_PEM).getKeyLike('RS256');
+    assert.ok(key instanceof CryptoKey);
+    assert.deepStrictEqual(key.usages, [ 'sign' ]);
+  });
+});
