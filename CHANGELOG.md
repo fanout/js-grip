@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `validateSig()` now returns `false` when the verify key is empty.
+- `validateSig()` now returns `false` when the verify key is empty. An empty verify key now means that no request is signed.
 
 ## [4.5.0] - 2026-12-16
 
