@@ -95,7 +95,7 @@ describe('utilities/jwt', () => {
                     assert.strictEqual(await validateSig(token, new Uint8Array(0)), false);
                 });
                 it('returns false for an empty KeyObject secret', async () => {
-                    assert.strictEqual(await validateSig(token, createSecretKey(new Uint8Array(0))), false);
+                    assert.strictEqual(await validateSig(token, createSecretKey(new Uint8Array(0)) as unknown as CryptoKey), false);
                 });
                 it('returns false for an HMAC CryptoKey that reports length 0', async () => {
                     const secret = new TextEncoder().encode('grip-key');
@@ -148,7 +148,7 @@ describe('utilities/jwt', () => {
                   .setExpirationTime('1h');
                 const token = await signJwt.sign(privateKey1);
 
-                const publicKey1 = await jose.importSPKI(SAMPLEKEY_RSA_PUBLIC_PEM, 'RS256');
+                const publicKey1 = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PUBLIC_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [ 'verify' ]);
 
                 assert.ok(await validateSig(token, publicKey1));
             });
@@ -247,11 +247,11 @@ describe('utilities/jwt', () => {
 
                 assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK)), false);
             });
-            it('does not validate an RS256 token that has no exp, with a KeyLike key', async () => {
+            it('does not validate an RS256 token that has no exp, with a CryptoKey key', async () => {
                 const token = await new jose.SignJWT({ 'claim': 'hello' })
                     .setProtectedHeader({ alg: 'RS256' })
                     .sign(rsaPrivateKey);
-                const publicKey = await jose.importSPKI(SAMPLEKEY_RSA_PUBLIC_PEM, 'RS256');
+                const publicKey = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PUBLIC_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [ 'verify' ]);
 
                 assert.strictEqual(await validateSig(token, publicKey), false);
             });

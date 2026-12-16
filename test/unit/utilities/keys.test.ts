@@ -169,8 +169,8 @@ describe('loadKey', () => {
     assert.ok(loadedKey instanceof PemKey);
     assert.strictEqual(loadedKey.type, 'private');
   });
-  it('Loads jose.KeyLike object as itself', async () => {
-    const publicKey = await jose.importSPKI(SAMPLEKEY_RSA_PUBLIC_PEM, 'RS256')
+  it('Loads CryptoKey object as itself', async () => {
+    const publicKey = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PUBLIC_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [ 'verify' ]);
     const loadedKey = loadKey(publicKey);
     assert.ok(isKeyLike(loadedKey));
     assert.strictEqual(loadedKey.type, 'public');
