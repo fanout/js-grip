@@ -691,8 +691,8 @@ In these cases, they will be converted to CryptoKey as they are read.
 
 JWTs are signed and verified with [WebCrypto](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto).
 The supported algorithms are HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512.
-PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them (Node.js supports them,
-Fastly Compute does not).
+PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them.
+On Fastly Compute (`@fastly/js-compute` 4.4), EdDSA works, and PS256, PS384, and PS512 do not work.
 
 > NOTE: If your origin application is running on Fastly Compute, use `@fastly/js-compute` 4.0 or later.
 > Earlier versions do not support PEM-formatted keys.
