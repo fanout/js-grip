@@ -3,10 +3,13 @@ import { getVerifyComponents, loadKey, type VerifyComponents } from '../utilitie
 import { PublishException } from './PublishException.js';
 import { type IItem } from '../data/index.js';
 import { type IGripConfig } from './IGripConfig.js';
-import { type IPublisherClient } from './IPublisherClient.js';
+import { type IPublisherClient, type PublishEntry } from './IPublisherClient.js';
+import { validateMaxRequestBytes } from './validateMaxRequestBytes.js';
 
 export type PublisherClientOptions = {
     fetch?: typeof fetch,
+    // The maximum size, in bytes, of the body of one publish request.
+    maxRequestBytes?: number,
 };
 
 export type PublishContext = {
@@ -16,6 +19,11 @@ export type PublishContext = {
 };
 
 const textEncoder = new TextEncoder();
+
+const DEFAULT_MAX_REQUEST_BYTES = 1_000_000;
+
+// The size of '{"items":[' and ']}'.
+const BODY_OVERHEAD_BYTES = 12;
 
 // The PublisherClient class allows consumers to publish to an endpoint of
 // their choice. The consumer wraps a Format class instance in an Item class
@@ -51,6 +59,8 @@ export class PublisherClient implements IPublisherClient {
 
         this._verifyComponents = getVerifyComponents(gripConfig);
 
+        validateMaxRequestBytes(options?.maxRequestBytes);
+
         this.options = options ?? {};
     }
 
@@ -69,12 +79,55 @@ export class PublisherClient implements IPublisherClient {
     // The publish method for publishing the specified item to the specified
     // channel on the configured endpoint.
     async publish(channel: string, item: IItem): Promise<void> {
-        const i = item.export();
-        i.channel = channel;
+        await this.publishItems([{ channel, item }]);
+    }
+
+    // The publishItems method publishes the specified entries to the
+    // configured endpoint, in order. It sends as many entries as possible in
+    // each request. It splits the entries into more than one request when the
+    // body of a request would be larger than the maxRequestBytes option.
+    // An entry that is too large for one request is sent alone.
+    // The requests are sent one after the other. On the first failure, the
+    // method throws and sends no more requests. The entries in earlier
+    // requests are already published.
+    async publishItems(entries: readonly PublishEntry[]): Promise<void> {
+        if (entries.length === 0) {
+            return;
+        }
+
+        // Serialize all entries before the first request, so that an error
+        // in export() stops the whole call before anything is sent.
+        const serialized = entries.map((entry) => {
+            const i = entry.item.export();
+            i.channel = entry.channel;
+            const json = JSON.stringify(i);
+            return { json, bytes: textEncoder.encode(json).length };
+        });
+
+        const maxBytes = this.options.maxRequestBytes ?? DEFAULT_MAX_REQUEST_BYTES;
+        const requests: string[][] = [];
+        let current: string[] = [];
+        let currentBytes = BODY_OVERHEAD_BYTES;
+        for (const { json, bytes } of serialized) {
+            // Each item after the first needs one more byte for the comma.
+            if (current.length > 0 && currentBytes + 1 + bytes > maxBytes) {
+                requests.push(current);
+                current = [];
+                currentBytes = BODY_OVERHEAD_BYTES;
+            }
+            currentBytes += bytes + (current.length > 0 ? 1 : 0);
+            current.push(json);
+        }
+        requests.push(current);
+
+        for (const jsonItems of requests) {
+            await this.sendRequest(`{"items":[${jsonItems.join(',')}]}`);
+        }
+    }
+
+    // Sends one request with the specified body to the publish endpoint.
+    private async sendRequest(content: string): Promise<void> {
         const authHeader = this._auth != null ? await this._auth.buildHeader() : null;
-        const items = [i];
-        // Prepare Request Body
-        const content = JSON.stringify({ items });
         // Build HTTP headers
         const headers: HeadersInit = {
             'Content-Type': 'application/json',

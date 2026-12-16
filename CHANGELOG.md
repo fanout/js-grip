@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `Publisher.publishItems()`: Publishes many items with as few requests as possible to each endpoint. You can pass a list of `PublishEntry` objects, or one channel and a list of items. `PublisherClient.publishItems()` does the same for one endpoint. The optional `publishItems` method of `IPublisherClient` is used when a client has it. For other clients, `Publisher` calls `publish` for each item.
+- `PublishEntry` type: One entry for `publishItems()`, with a `channel` and an `item`.
+- `maxRequestBytes` option for `Publisher` and `PublisherClient`: The maximum size, in bytes, of the body of one publish request. The default is 1,000,000. `publishItems()` splits the items into more requests when needed. The option must be a positive integer. Other values throw a `RangeError`.
+
+### Fixed
+
+- README: The import path of `buildFanoutGripConfig()` is `@fanoutio/grip/fastly-fanout`, not `@fanoutio/grip/fastly-compute`.
+
 ## [4.5.1] - 2026-12-16
 
 ### Fixed
