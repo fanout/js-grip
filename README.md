@@ -190,11 +190,11 @@ const gripConfig = {
 const publisher = new Publisher(gripConfig);
 ```
 
-As a convenience, you can use the `buildFanoutGripConfig()` function exported from `@fanoutio/grip/fastly-compute` to
+As a convenience, you can use the `buildFanoutGripConfig()` function exported from `@fanoutio/grip/fastly-fanout` to
 build the GRIP configuration object for Fastly Fanout.
 
 ```javascript
-import { buildFanoutGripConfig } from '@fanoutio/grip/fastly-compute';
+import { buildFanoutGripConfig } from '@fanoutio/grip/fastly-fanout';
 import { Publisher } from '@fanoutio/grip';
 
 const gripConfig = buildFanoutGripConfig({
@@ -408,6 +408,35 @@ await publisher.publishFormats('<channel>', new WebSocketMessageFormat('Test Pub
 
 See the [WebSocket-over-HTTP](#websocket-over-http) section below for details.
 
+#### Publishing many items
+
+To publish many items, call `publishItems`. Each endpoint gets the items in order, in as few requests as possible.
+Pass a list of entries. Each entry has a `channel` and an `item`:
+```javascript
+import { Item, HttpStreamFormat } from '@fanoutio/grip';
+
+await publisher.publishItems([
+    { channel: 'news', item: new Item(new HttpStreamFormat('First\n')) },
+    { channel: 'news', item: new Item(new HttpStreamFormat('Second\n')) },
+    { channel: 'sports', item: new Item(new HttpStreamFormat('Third\n')) },
+]);
+```
+
+To publish many items to one channel, pass the channel and a list of items:
+```javascript
+await publisher.publishItems('news', [
+    new Item(new HttpStreamFormat('First\n')),
+    new Item(new HttpStreamFormat('Second\n')),
+]);
+```
+
+Notes:
+* A request that is larger than `maxRequestBytes` is split into more requests. See [Maximum request size](#maximum-request-size).
+* The requests go one after the other.
+* If a request fails, `publishItems` throws a `PublishException` and sends no more requests. The items in earlier requests are already published.
+* An empty list sends nothing.
+* Set `maxRequestBytes` to at least the size of your largest item.
+
 ### Customizing `Publisher`
 
 The `Publisher` class constructor accepts an optional second parameter that is used
@@ -422,6 +451,18 @@ To do this, set the `prefix` property in the configuration parameter when instan
 const publisher = new Publisher(process.env.GRIP_URL, { prefix: 'foo_' });
 await publisher.publishHttpStream('test', 'Test Publish!'); // Message is sent to channel named 'foo_test'
 ```
+
+#### Maximum request size
+
+`publishItems` splits the items into more than one request when the body of a request would be larger than
+`maxRequestBytes`. The default is 1,000,000 bytes. This is the default publish body limit of Pushpin
+(`push_in_http_max_body_size`). If you raise the limit on your proxy, you can raise this option.
+
+```javascript
+const publisher = new Publisher(process.env.GRIP_URL, { maxRequestBytes: 2_000_000 });
+```
+
+The value must be a positive integer. Other values throw a `RangeError`.
 
 #### Overriding fetch
 
@@ -450,6 +491,34 @@ inserts a `backend` parameter.
 In the following example, the `backend` property of the second parameter is
 set to `'publisher'` before calling the global `fetch()`:
 ```javascript
+const publisher = new Publisher(gripConfig, {
+    fetch(input, init) {
+        return fetch(input, { ...init, backend: 'publisher' });
+    },
+});
+```
+
+If you give a Fastly API token as the `key`, you can also publish from a Fastly Compute application. The
+library sends the token as `Authorization: Bearer <token>`. The Fastly publishing API accepts this
+for GRIP compatibility. See the [Fastly publishing API reference](https://www.fastly.com/documentation/reference/api/publishing/).
+
+In the following example, the token comes from a Fastly Secret Store. The `fetch` override sets the `backend`:
+```javascript
+import { SecretStore } from 'fastly:secret-store';
+import { Publisher } from '@fanoutio/grip';
+import { buildFanoutGripConfig } from '@fanoutio/grip/fastly-fanout';
+
+const secrets = new SecretStore('<secret-store-name>');
+const apiToken = (await secrets.get('<secret-key>'))?.plaintext();
+if (apiToken == null) {
+    throw new Error('The API token was not found.');
+}
+
+const gripConfig = buildFanoutGripConfig({
+    serviceId: '<service-id>',
+    apiToken,
+});
+
 const publisher = new Publisher(gripConfig, {
     fetch(input, init) {
         return fetch(input, { ...init, backend: 'publisher' });
@@ -625,6 +694,8 @@ Class `Publisher`
 | `applyConfig(configs)`                                   | Advanced: Apply an additional GRIP proxy based on the specified GRIP config.                        |
 | `applyConfigs(configs)`                                  | Advanced: Apply additional clients based on specified GRIP configs.                                 |
 | `addClient(client)`                                      | Advanced: Add a `IPublisherClient` instance that you have configured on your own.                   |
+| `async publishItems(entries)`                            | Publish a list of `{ channel, item }` entries, in as few requests as possible.                      |
+| `async publishItems(channel, items)`                     | Publish a list of items to one channel, in as few requests as possible.                             |
 | `async publish(channel, item)`                           | Advanced: Publish an item to the specified channel.                                                 |
 
 The constructor and `applyConfigs` methods accept either a single object, or an array of objects that implement
