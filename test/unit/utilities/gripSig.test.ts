@@ -8,6 +8,7 @@ import {
     getVerifyComponents,
     JwkKey,
     PemKey,
+    Publisher,
     PublisherClient,
 } from '../../../src/index.js';
 import {
@@ -187,6 +188,38 @@ describe('utilities/gripSig', () => {
             assert.deepStrictEqual(await evaluateGripSig(tokenKey2, [{ verifyKey: key1 }]), badSignature);
             assert.deepStrictEqual(await evaluateGripSig('value', [{ verifyKey: key1 }, { verifyKey: key2 }]), badSignature);
             assert.deepStrictEqual(await evaluateGripSig('', [{ verifyKey: key1 }]), badSignature);
+        });
+        it('returns needsSigned and not proxied when the verify key is empty', async () => {
+            const emptyToken = await new jose.SignJWT({})
+                .setProtectedHeader({ alg: 'HS256' })
+                .setExpirationTime('1h')
+                .sign(new Uint8Array(0));
+            assert.deepStrictEqual(await evaluateGripSig(emptyToken, [{ verifyKey: new Uint8Array(0) }]), badSignature);
+            const emptyKeyConfigs: IGripConfig[] = [
+                { control_uri: 'https://example.com', verify_key: '' },
+                { control_uri: 'https://example.com', verify_key: 'base64:' },
+                { control_uri: 'https://example.com', verify_key: new Uint8Array(0) },
+                { control_uri: 'https://example.com', verify_key: '{"kty":"oct","k":""}' },
+            ];
+            for (const config of emptyKeyConfigs) {
+                const verifyComponents = getVerifyComponents(config);
+                assert.ok(verifyComponents != null);
+                assert.deepStrictEqual(await evaluateGripSig(emptyToken, [verifyComponents]), badSignature);
+            }
+        });
+        it('returns needsSigned and not signed from Publisher when the verify key is empty', async () => {
+            const emptyToken = await new jose.SignJWT({})
+                .setProtectedHeader({ alg: 'HS256' })
+                .setExpirationTime('1h')
+                .sign(new Uint8Array(0));
+            for (const config of [
+                'https://example.com/?verify-key=',
+                'https://example.com/?verify-key=base64:',
+                { control_uri: 'https://example.com', verify_key: '' },
+            ]) {
+                const publisher = new Publisher(config);
+                assert.deepStrictEqual(await publisher.validateGripSig(emptyToken), badSignature);
+            }
         });
         it('returns needsSigned and not proxied when the alg of the token does not match the key', async () => {
             assert.deepStrictEqual(await evaluateGripSig(tokenRs256, [{ verifyKey: key1 }]), badSignature);

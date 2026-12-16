@@ -1,6 +1,7 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
 import * as jose from 'jose';
+import { createSecretKey } from 'node:crypto';
 import { JwkKey, PemKey, validateSig } from '../../../src/index.js';
 import {
     SAMPLEKEY_EC_PUBLIC_JWK,
@@ -75,6 +76,55 @@ describe('utilities/jwt', () => {
                 const token = await signJwt.sign(textEncoder.encode('key=='));
 
                 assert.ok(!await validateSig(token, 'key==', 'foo'));
+            });
+            describe('with an empty key', () => {
+                let token: string;
+                before(async () => {
+                    token = await new jose.SignJWT({ 'claim': 'hello' })
+                      .setProtectedHeader({ alg: 'HS256' })
+                      .setExpirationTime('1h')
+                      .sign(new Uint8Array(0));
+                });
+                it('returns false for an empty string', async () => {
+                    assert.strictEqual(await validateSig(token, ''), false);
+                });
+                it('returns false for a base64: prefix with no data', async () => {
+                    assert.strictEqual(await validateSig(token, 'base64:'), false);
+                });
+                it('returns false for an empty Uint8Array', async () => {
+                    assert.strictEqual(await validateSig(token, new Uint8Array(0)), false);
+                });
+                it('returns false for an empty KeyObject secret', async () => {
+                    assert.strictEqual(await validateSig(token, createSecretKey(new Uint8Array(0))), false);
+                });
+                it('returns false for an HMAC CryptoKey that reports length 0', async () => {
+                    const secret = new TextEncoder().encode('grip-key');
+                    const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, [ 'verify' ]);
+                    Object.defineProperty(key, 'algorithm', { value: { ...key.algorithm, length: 0 } });
+                    const keyToken = await new jose.SignJWT({ 'claim': 'hello' })
+                      .setProtectedHeader({ alg: 'HS256' })
+                      .setExpirationTime('1h')
+                      .sign(secret);
+                    assert.strictEqual(await validateSig(keyToken, key), false);
+                });
+                it('returns true for an HMAC CryptoKey that is not empty', async () => {
+                    const secret = new TextEncoder().encode('grip-key');
+                    const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, [ 'verify' ]);
+                    const goodToken = await new jose.SignJWT({ 'claim': 'hello' })
+                      .setProtectedHeader({ alg: 'HS256' })
+                      .setExpirationTime('1h')
+                      .sign(secret);
+                    assert.strictEqual(await validateSig(goodToken, key), true);
+                });
+                it('returns false for an oct JWK with an empty k, as a JSON string', async () => {
+                    assert.strictEqual(await validateSig(token, JSON.stringify({ kty: 'oct', k: '' })), false);
+                });
+                it('returns false for an oct JWK with an empty k, as a JwkKey', async () => {
+                    assert.strictEqual(await validateSig(token, new JwkKey({ kty: 'oct', k: '' })), false);
+                });
+                it('returns false for an oct JWK with no k, as a JwkKey', async () => {
+                    assert.strictEqual(await validateSig(token, new JwkKey({ kty: 'oct' })), false);
+                });
             });
         });
         describe('Using RS256', () => {
