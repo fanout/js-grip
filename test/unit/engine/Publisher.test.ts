@@ -12,7 +12,7 @@ import {
     Publisher,
     HttpResponseFormat,
     HttpStreamFormat,
-    PublishException,
+    PublishError,
     ValidateGripSigResult,
 } from '../../../src/index.js';
 import { SAMPLEKEY_RSA_PRIVATE_PEM, SAMPLEKEY_RSA_PUBLIC_PEM } from '../sampleKeys.js';
@@ -196,20 +196,20 @@ describe('Publisher', () => {
                 publish(channel: string, item: IItem) {
                     assert.strictEqual(channel, 'chan');
                     assert.strictEqual(item, testItem);
-                    throw new PublishException('error 2', { statusCode: 2 });
+                    throw new PublishError('error 2', { statusCode: 2 });
                 }
             });
             publisher.addClient({
                 publish(channel: string, item: IItem) {
                     assert.strictEqual(channel, 'chan');
                     assert.strictEqual(item, testItem);
-                    throw new PublishException('error 3', { statusCode: 3 });
+                    throw new PublishError('error 3', { statusCode: 3 });
                 }
             });
             await assert.rejects(async () => {
                 await publisher.publish('chan', testItem);
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, 'error 2');
                 assert.strictEqual(ex.context.statusCode, 2);
                 return true;

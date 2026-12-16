@@ -1,6 +1,6 @@
 import * as Auth from '../auth/index.js';
 import { getVerifyComponents, loadKey, type VerifyComponents } from '../utilities/index.js';
-import { PublishException } from './PublishException.js';
+import { PublishError } from './PublishError.js';
 import { type IItem } from '../data/index.js';
 import { type IGripConfig } from './IGripConfig.js';
 import { type IPublisherClient } from './IPublisherClient.js';
@@ -71,7 +71,15 @@ export class PublisherClient implements IPublisherClient {
     async publish(channel: string, item: IItem): Promise<void> {
         const i = item.export();
         i.channel = channel;
-        const authHeader = this._auth != null ? await this._auth.buildHeader() : null;
+        let authHeader: string | null = null;
+        try {
+            if (this._auth != null) {
+                authHeader = await this._auth.buildHeader();
+            }
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            throw new PublishError(`Could not build the Authorization header: ${message}`, { statusCode: -1 });
+        }
         const items = [i];
         // Prepare Request Body
         const content = JSON.stringify({ items });
@@ -94,7 +102,7 @@ export class PublisherClient implements IPublisherClient {
         try {
             res = await (this.options.fetch ?? fetch)(this.publishUri, init);
         } catch (err) {
-            throw new PublishException(err instanceof Error ? err.message : String(err), { statusCode: -1 });
+            throw new PublishError(err instanceof Error ? err.message : String(err), { statusCode: -1 });
         }
 
         let mode: 'end' | 'close';
@@ -115,10 +123,10 @@ export class PublisherClient implements IPublisherClient {
 
         if (mode === 'end') {
             if (context.statusCode < 200 || context.statusCode >= 300) {
-                throw new PublishException(JSON.stringify(context.httpBody), context);
+                throw new PublishError(JSON.stringify(context.httpBody), context);
             }
         } else if (mode === 'close') {
-            throw new PublishException('Connection closed unexpectedly', context);
+            throw new PublishError('Connection closed unexpectedly', context);
         }
     }
 }
