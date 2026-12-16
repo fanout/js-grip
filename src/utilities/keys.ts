@@ -1,69 +1,14 @@
 import { decodeBytesFromBase64String } from './base64.js';
+import {
+  assertCryptoKeyMatchesAlg,
+  decodeBase64Url,
+  getEcAlgForCurve,
+  getImportAlgorithm,
+  isJwsAlg,
+} from '../internal/jws.js';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
-
-// The JWS algorithms that this library can sign and verify.
-// PS256/384/512 and EdDSA work only on runtimes whose WebCrypto supports RSA-PSS and Ed25519.
-const JWS_ALGS = [
-  'HS256', 'HS384', 'HS512',
-  'RS256', 'RS384', 'RS512',
-  'PS256', 'PS384', 'PS512',
-  'ES256', 'ES384', 'ES512',
-  'EdDSA',
-] as const;
-export type JwsAlg = typeof JWS_ALGS[number];
-
-export function isJwsAlg(alg: unknown): alg is JwsAlg {
-  return (JWS_ALGS as readonly unknown[]).includes(alg);
-}
-
-const EC_CURVES: Record<string, string> = {
-  ES256: 'P-256',
-  ES384: 'P-384',
-  ES512: 'P-521',
-};
-
-type ImportAlgorithm = { name: string, hash?: string, namedCurve?: string };
-
-// Returns the WebCrypto import parameters for a JWS alg.
-export function getImportAlgorithm(alg: JwsAlg): ImportAlgorithm {
-  const hash = `SHA-${alg.slice(-3)}`;
-  switch (alg.slice(0, 2)) {
-    case 'HS':
-      return { name: 'HMAC', hash };
-    case 'RS':
-      return { name: 'RSASSA-PKCS1-v1_5', hash };
-    case 'PS':
-      return { name: 'RSA-PSS', hash };
-    case 'ES':
-      return { name: 'ECDSA', namedCurve: EC_CURVES[alg] };
-  }
-  return { name: 'Ed25519' };
-}
-
-// Throws if the CryptoKey cannot be used with the JWS alg.
-// This compares the algorithm name, hash, and named curve of the key with the alg.
-// An RSA key must have a modulus length of 2048 bits or more.
-export function assertCryptoKeyMatchesAlg(key: CryptoKey, alg: JwsAlg) {
-  const algorithm = key.algorithm as { name?: string, hash?: { name?: string }, namedCurve?: string, modulusLength?: number };
-  const expected = getImportAlgorithm(alg);
-  if (algorithm.name !== expected.name) {
-    throw new TypeError(`Key algorithm ${algorithm.name} cannot be used with ${alg}`);
-  }
-  if (expected.hash != null && algorithm.hash?.name !== expected.hash) {
-    throw new TypeError(`Key hash cannot be used with ${alg}`);
-  }
-  if (expected.namedCurve != null && algorithm.namedCurve !== expected.namedCurve) {
-    throw new TypeError(`Key curve cannot be used with ${alg}`);
-  }
-  if (alg.startsWith('HS') ? key.type !== 'secret' : key.type === 'secret') {
-    throw new TypeError(`Key type ${key.type} cannot be used with ${alg}`);
-  }
-  if ((alg.startsWith('RS') || alg.startsWith('PS')) && !((algorithm.modulusLength ?? 0) >= 2048)) {
-    throw new TypeError(`${alg} requires a key modulus length of 2048 bits or more`);
-  }
-}
 
 export class PemKey {
   keyString: string;
@@ -112,7 +57,7 @@ function getDefaultJwkAlg(jwk: JsonWebKey): string | undefined {
     case 'RSA':
       return 'RS256';
     case 'EC':
-      return Object.keys(EC_CURVES).find((alg) => EC_CURVES[alg] === jwk.crv);
+      return getEcAlgForCurve(jwk.crv);
     case 'OKP':
       return jwk.crv === 'Ed25519' ? 'EdDSA' : undefined;
   }
@@ -149,10 +94,7 @@ export class JwkKey {
       if (typeof jwk.k !== 'string' || jwk.k === '') {
         throw new TypeError('JWK has no "k" value');
       }
-      if (!/^[A-Za-z0-9_-]*$/.test(jwk.k)) {
-        throw new TypeError('JWK "k" value is not base64url');
-      }
-      return decodeBytesFromBase64String(jwk.k);
+      return decodeBase64Url(jwk.k);
     }
     if (keyAlg.startsWith('HS')) {
       throw new TypeError(`alg ${keyAlg} cannot be used with a ${jwk.kty} JWK`);
