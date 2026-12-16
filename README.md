@@ -459,8 +459,10 @@ await publisher.publishHttpStream('test', 'Test Publish!'); // Message is sent t
 (`push_in_http_max_body_size`). If you raise the limit on your proxy, you can raise this option.
 
 ```javascript
-const publisher = new Publisher(process.env.GRIP_URL, { maxRequestBytes: 2_000_000 });
+const publisher = new Publisher(process.env.GRIP_URL, { maxRequestBytes: 5_000_000 });
 ```
+
+This example matches a Pushpin that has `push_in_http_max_body_size=5000000`.
 
 The value must be a positive integer. Other values throw a `RangeError`.
 
@@ -498,33 +500,50 @@ const publisher = new Publisher(gripConfig, {
 });
 ```
 
-If you give a Fastly API token as the `key`, you can also publish from a Fastly Compute application. The
+To publish to Fastly Fanout from a Fastly Compute application, give a Fastly API token as the `key`. The
 library sends the token as `Authorization: Bearer <token>`. The Fastly publishing API accepts this
 for GRIP compatibility. See the [Fastly publishing API reference](https://www.fastly.com/documentation/reference/api/publishing/).
 
-In the following example, the token comes from a Fastly Secret Store. The `fetch` override sets the `backend`:
+In the following example, the token comes from a Fastly Secret Store. The `fetch` override sets the `backend`.
+The code reads the Secret Store only while it handles a request, because a Secret Store cannot be used
+during build-time initialization.
 ```javascript
 import { SecretStore } from 'fastly:secret-store';
-import { Publisher } from '@fanoutio/grip';
+import { Publisher, HttpStreamFormat, Item } from '@fanoutio/grip';
 import { buildFanoutGripConfig } from '@fanoutio/grip/fastly-fanout';
 
-const secrets = new SecretStore('<secret-store-name>');
-const apiToken = (await secrets.get('<secret-key>'))?.plaintext();
-if (apiToken == null) {
-    throw new Error('The API token was not found.');
+async function createPublisher() {
+    const secrets = new SecretStore('<secret-store-name>');
+    const apiToken = (await secrets.get('<secret-key>'))?.plaintext();
+    if (apiToken == null) {
+        throw new Error('The API token was not found.');
+    }
+
+    const gripConfig = buildFanoutGripConfig({
+        serviceId: '<service-id>',
+        apiToken,
+    });
+
+    return new Publisher(gripConfig, {
+        fetch(input, init) {
+            return fetch(input, { ...init, backend: 'publisher' });
+        },
+    });
 }
 
-const gripConfig = buildFanoutGripConfig({
-    serviceId: '<service-id>',
-    apiToken,
-});
+async function app(event) {
+    const publisher = await createPublisher();
+    await publisher.publishItems('<channel>', [
+        new Item(new HttpStreamFormat('First\n')),
+        new Item(new HttpStreamFormat('Second\n')),
+    ]);
+    return new Response('Published', { status: 200 });
+}
 
-const publisher = new Publisher(gripConfig, {
-    fetch(input, init) {
-        return fetch(input, { ...init, backend: 'publisher' });
-    },
-});
+addEventListener('fetch', (event) => event.respondWith(app(event)));
 ```
+
+The backend (here `publisher`) must point to `api.fastly.com`, unless you use Dynamic Backends.
 
 #### Advanced: Publisher with multiple GRIP proxies
 
