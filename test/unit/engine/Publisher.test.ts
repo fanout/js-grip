@@ -6,6 +6,7 @@ import * as jose from 'jose';
 import {
     type IItem,
     type IPublisherClient,
+    type PublishEntry,
     Item,
     Auth,
     PublisherClient,
@@ -249,6 +250,94 @@ describe('Publisher', () => {
             });
             await publisher.publish('chan', 'item' as unknown as IItem);
             assert.strictEqual(publishCalled, 1);
+        });
+    });
+    describe('#publishItems', () => {
+        const entriesOf = () => [
+            { channel: 'a', item: 'item1' as unknown as IItem },
+            { channel: 'b', item: 'item2' as unknown as IItem },
+        ];
+        it('calls publishItems on a client that has it, once, with prefixed channels', async () => {
+            const calls: PublishEntry[][] = [];
+            const publisher = new Publisher(undefined, { prefix: 'foo' });
+            publisher.addClient({
+                async publish() {
+                    assert.fail('publish must not be called');
+                },
+                async publishItems(entries: PublishEntry[]) {
+                    calls.push(entries);
+                },
+            });
+            const entries = entriesOf();
+            await publisher.publishItems(entries);
+            assert.strictEqual(calls.length, 1);
+            assert.deepStrictEqual(calls[0].map((e) => e.channel), ['fooa', 'foob']);
+            assert.deepStrictEqual(calls[0].map((e) => e.item), ['item1', 'item2']);
+            assert.deepStrictEqual(entries.map((e) => e.channel), ['a', 'b']);
+        });
+        it('accepts one channel and a list of items', async () => {
+            const calls: PublishEntry[][] = [];
+            const publisher = new Publisher(undefined, { prefix: 'foo' });
+            publisher.addClient({
+                async publish() {},
+                async publishItems(entries: PublishEntry[]) {
+                    calls.push(entries);
+                },
+            });
+            await publisher.publishItems('chan', ['item1', 'item2'] as unknown as IItem[]);
+            assert.strictEqual(calls.length, 1);
+            assert.deepStrictEqual(calls[0], [
+                { channel: 'foochan', item: 'item1' },
+                { channel: 'foochan', item: 'item2' },
+            ]);
+        });
+        it('calls publish for each entry, in order, on a client with only publish', async () => {
+            const order: string[] = [];
+            const publisher = new Publisher(undefined, { prefix: 'foo' });
+            const client: IPublisherClient = {
+                async publish(channel: string, item: IItem) {
+                    order.push(`start ${channel} ${item}`);
+                    await new Promise((resolve) => setTimeout(resolve, 5));
+                    order.push(`end ${channel} ${item}`);
+                },
+            };
+            publisher.addClient(client);
+            await publisher.publishItems(entriesOf());
+            assert.deepStrictEqual(order, [
+                'start fooa item1', 'end fooa item1',
+                'start foob item2', 'end foob item2',
+            ]);
+        });
+        it('gives the batch to each client', async () => {
+            let a = 0;
+            let b = 0;
+            const publisher = new Publisher();
+            publisher.addClient({ async publish() {}, async publishItems(e: PublishEntry[]) { a += e.length; } });
+            publisher.addClient({ async publish() { b++; } });
+            await publisher.publishItems(entriesOf());
+            assert.strictEqual(a, 2);
+            assert.strictEqual(b, 2);
+        });
+        it('passes maxRequestBytes to the client', async () => {
+            const bodies: string[] = [];
+            const publisher = new Publisher({ control_uri: 'https://www.example.com/' }, {
+                maxRequestBytes: 100,
+                async fetch(url, init) {
+                    bodies.push(String(init?.body));
+                    return new Response();
+                },
+            });
+            const items = [1, 2, 3, 4].map((n) => new Item(new HttpStreamFormat(`content-${n}`)));
+            await publisher.publishItems('chan', items);
+            assert.ok(bodies.length > 1);
+            for (const body of bodies) {
+                assert.ok(textEncoder.encode(body).length <= 100);
+            }
+        });
+        it('throws RangeError for an invalid maxRequestBytes', () => {
+            assert.throws(() => {
+                new Publisher({ control_uri: 'https://www.example.com/' }, { maxRequestBytes: 0 });
+            }, RangeError);
         });
     });
     describe('#publishHttpResponse', () => {
