@@ -1,7 +1,6 @@
 import { decodeBytesFromBase64String } from './base64.js';
 import {
   assertCryptoKeyMatchesAlg,
-  decodeBase64Url,
   getEcAlgForCurve,
   getImportAlgorithm,
   isJwsAlg,
@@ -70,7 +69,8 @@ export class JwkKey {
     this.jwk = jwk;
   }
 
-  // For an 'oct' JWK, returns the bytes of the secret. Otherwise, imports the key
+  // For an 'oct' JWK, returns the bytes of the secret. The 'k' value can be base64url
+  // or base64, with or without padding. Otherwise, imports the key
   // as a CryptoKey for the JWS alg. A key with a 'd' field gets the 'sign' usage,
   // and a key with no 'd' field gets the 'verify' usage.
   // If alg is not given, the alg field of the JWK is used. If the JWK has no alg field,
@@ -98,7 +98,7 @@ export class JwkKey {
       if (typeof jwk.k !== 'string' || jwk.k === '') {
         throw new TypeError('JWK has no "k" value');
       }
-      return decodeBase64Url(jwk.k);
+      return decodeBytesFromBase64String(jwk.k);
     }
     if (keyAlg.startsWith('HS')) {
       throw new TypeError(`alg ${keyAlg} cannot be used with a ${jwk.kty} JWK`);
