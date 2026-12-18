@@ -13,7 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** Keys are `string`, `JsonWebKey`, `Uint8Array`, or `CryptoKey`. A Node.js `KeyObject` is no longer supported. No `jose` type is in the public types.
 - **Breaking:** `PemKey.getKeyLike()` now returns `Promise<CryptoKey>`. `JwkKey.getSecretOrKeyLike()` now returns `Promise<Uint8Array | CryptoKey>`.
 - **Breaking:** A private key (PKCS#8 PEM, or a JWK that has `d`) used as `verify_key` no longer verifies a `Grip-Sig` header. Use the public key.
-- **Breaking:** If a JWK has an `alg` field, a token is valid only if its `alg` is the same.
 - **Breaking:** Publishing with an empty JWT secret now fails with a `PublishError`. This also applies when `control_iss` is set and `key` is not set.
 - **Breaking:** The publish functions throw `PublishError` instead of `PublishException`. `PublishError` extends `Error`, and has the same `message` and `context` fields. ([#57](https://github.com/fanout/js-grip/issues/57))
 - **Breaking:** Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
