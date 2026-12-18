@@ -73,16 +73,13 @@ export class JwkKey {
   // or base64, with or without padding. Otherwise, imports the key
   // as a CryptoKey for the JWS alg. A key with a 'd' field gets the 'sign' usage,
   // and a key with no 'd' field gets the 'verify' usage.
+  // If alg is given, it is used, and the alg field of the JWK is ignored.
   // If alg is not given, the alg field of the JWK is used. If the JWK has no alg field,
   // a default alg for the key type is used: HS256 for oct, RS256 for RSA,
   // the ES alg of the curve for EC, and EdDSA for Ed25519.
-  // Throws if the alg is not supported, if the JWK has an alg field that is not equal to alg,
-  // or if the key does not match the alg.
+  // Throws if the alg is not supported, or if the key does not match the alg.
   async getSecretOrKeyLike(alg?: string): Promise<Uint8Array | CryptoKey> {
     const jwk = this.jwk;
-    if (alg != null && jwk.alg != null && jwk.alg !== alg) {
-      throw new TypeError(`JWK alg ${jwk.alg} does not match ${alg}`);
-    }
     const keyAlg = alg ?? jwk.alg ?? getDefaultJwkAlg(jwk);
     if (!isJwsAlg(keyAlg)) {
       throw new TypeError(`alg ${keyAlg} is not supported`);
