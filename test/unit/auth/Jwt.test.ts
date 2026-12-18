@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import * as jose from 'jose';
 import * as Auth from '../../../src/auth/index.js';
-import { JwkKey, PemKey, validateSig } from '../../../src/index.js';
+import { JwkKey, PemKey, Publisher, validateSig } from '../../../src/index.js';
 
 const textEncoder = new TextEncoder();
 
@@ -119,6 +119,55 @@ describe('auth/Jwt', () => {
                 assert.deepStrictEqual(result.protectedHeader, { alg: 'HS256' });
             });
         }
+    });
+
+    describe('a JWK key with an alg field', () => {
+        const secret = textEncoder.encode('test-secret-jwk-alg');
+        const k = Buffer.from(secret).toString('base64url');
+        it('signs with HS256 by default for an oct JWK with alg HS512', async () => {
+            const header = await new Auth.Jwt({ iss: 'foo' }, new JwkKey({ kty: 'oct', k, alg: 'HS512' })).buildHeader();
+            const result = await jose.jwtVerify(getTokenFromHeader(header), secret, { requiredClaims: [ 'exp' ] });
+            assert.deepStrictEqual(result.protectedHeader, { alg: 'HS256' });
+        });
+        it('signs with the alg that is given, not the alg field', async () => {
+            const header = await new Auth.Jwt({ iss: 'foo' }, new JwkKey({ kty: 'oct', k, alg: 'HS512' }), 'HS384').buildHeader();
+            const result = await jose.jwtVerify(getTokenFromHeader(header), secret, { requiredClaims: [ 'exp' ] });
+            assert.deepStrictEqual(result.protectedHeader, { alg: 'HS384' });
+        });
+        it('signs with RS256 by default for an RSA JWK with alg RS512', async () => {
+            const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+            const jwk = { ...privateKey.export({ format: 'jwk' }), alg: 'RS512' };
+            const header = await new Auth.Jwt({ iss: 'foo' }, new JwkKey(jwk)).buildHeader();
+            const result = await jose.jwtVerify(getTokenFromHeader(header), publicKey, { requiredClaims: [ 'exp' ] });
+            assert.deepStrictEqual(result.protectedHeader, { alg: 'RS256' });
+        });
+        it('publishes with HS256 and verifies an HS256 Grip-Sig, as key with control_iss', async () => {
+            let authorization: string | null = null;
+            const publisher = new Publisher({
+                control_uri: 'https://example.com/',
+                control_iss: 'foo',
+                key: { kty: 'oct', k, alg: 'HS512' },
+            }, {
+                async fetch(_input, init) {
+                    authorization = new Headers(init?.headers).get('Authorization');
+                    return new Response();
+                },
+            });
+            await publisher.publishHttpStream('chan', 'data');
+            assert.ok(authorization != null);
+            const result = await jose.jwtVerify(getTokenFromHeader(authorization), secret, { issuer: 'foo', requiredClaims: [ 'exp' ] });
+            assert.deepStrictEqual(result.protectedHeader, { alg: 'HS256' });
+
+            const gripSig = await new jose.SignJWT({})
+                .setProtectedHeader({ alg: 'HS256' })
+                .setExpirationTime('1h')
+                .sign(secret);
+            assert.deepStrictEqual(await publisher.validateGripSig(gripSig), {
+                isProxied: true,
+                needsSigned: true,
+                isSigned: true,
+            });
+        });
     });
 
     describe('#buildHeader errors', () => {

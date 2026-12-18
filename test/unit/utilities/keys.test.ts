@@ -210,8 +210,18 @@ describe('JwkKey alg rules', () => {
     assert.strictEqual(key.algorithm.name, 'RSA-PSS');
     assert.strictEqual((key.algorithm as RsaHashedKeyAlgorithm).hash.name, 'SHA-384');
   });
-  it('throws when the alg field of the JWK is not equal to alg', async () => {
-    await assert.rejects(new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'RS384' }).getSecretOrKeyLike('RS256'), TypeError);
+  it('uses the given alg, and ignores the alg field of the JWK', async () => {
+    const key = await new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'RS384' }).getSecretOrKeyLike('PS256');
+    assert.ok(key instanceof CryptoKey);
+    assert.strictEqual(key.algorithm.name, 'RSA-PSS');
+    assert.strictEqual((key.algorithm as RsaHashedKeyAlgorithm).hash.name, 'SHA-256');
+    const secret = await new JwkKey({ ...SAMPLEKEY_HMAC_JWK, alg: 'HS512' }).getSecretOrKeyLike('HS256');
+    assert.ok(secret instanceof Uint8Array);
+  });
+  it('checks the key type against the given alg, also when the alg field of the JWK matches the key type', async () => {
+    await assert.rejects(new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'RS256' }).getSecretOrKeyLike('HS256'), TypeError);
+    await assert.rejects(new JwkKey({ ...SAMPLEKEY_HMAC_JWK, alg: 'HS256' }).getSecretOrKeyLike('RS256'), TypeError);
+    await assert.rejects(new JwkKey({ ...SAMPLEKEY_EC_PUBLIC_JWK, alg: 'ES256' }).getSecretOrKeyLike('ES384'));
   });
   it('throws when the alg does not match the key type', async () => {
     await assert.rejects(new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK).getSecretOrKeyLike('HS256'), TypeError);

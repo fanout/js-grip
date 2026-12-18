@@ -311,6 +311,25 @@ describe('utilities/jwt cross-check with jose', () => {
         });
     });
 
+    describe('the alg field of a JWK', () => {
+        it('is ignored, the same as jose.importJWK with an alg argument', async () => {
+            const now = Math.floor(Date.now() / 1000);
+            const { privateKey, publicKey } = keys.rsa;
+            const token = makeToken({ alg: 'RS256' }, { exp: now + 60 }, makeSigner('RS256', privateKey));
+            const jwk = { ...publicKey.export({ format: 'jwk' }), alg: 'RS384' };
+            assert.strictEqual(await validateSig(token, new JwkKey(jwk)), true);
+            assert.strictEqual(await validateSig(token, JSON.stringify(jwk)), true);
+            assert.strictEqual(await joseVerifies(token, await jose.importJWK(jwk as jose.JWK, 'RS256') as jose.KeyLike), true);
+        });
+        it('does not change the key type check', async () => {
+            const now = Math.floor(Date.now() / 1000);
+            const { publicKey } = keys.rsa;
+            const jwkText = JSON.stringify({ ...publicKey.export({ format: 'jwk' }), alg: 'RS256' });
+            const token = makeToken({ alg: 'HS256' }, { exp: now + 60 }, makeSigner('HS256', textEncoder.encode(jwkText)));
+            assert.strictEqual(await validateSig(token, jwkText), false);
+        });
+    });
+
     describe('intended differences', () => {
         it('a private key cannot verify (jose for Node.js verifies with it)', async () => {
             const now = Math.floor(Date.now() / 1000);
@@ -323,14 +342,6 @@ describe('utilities/jwt cross-check with jose', () => {
                 assert.strictEqual(await validateSig(token, new JwkKey(jwk)), false);
                 assert.strictEqual(await joseVerifies(token, privateKey), true);
             }
-        });
-        it('the alg field of a JWK must be equal to the alg of the token (jose.importJWK uses the alg argument)', async () => {
-            const now = Math.floor(Date.now() / 1000);
-            const { privateKey, publicKey } = keys.rsa;
-            const token = makeToken({ alg: 'RS256' }, { exp: now + 60 }, makeSigner('RS256', privateKey));
-            const jwk = { ...publicKey.export({ format: 'jwk' }), alg: 'RS384' };
-            assert.strictEqual(await validateSig(token, new JwkKey(jwk)), false);
-            assert.strictEqual(await joseVerifies(token, await jose.importJWK(jwk as jose.JWK, 'RS256') as jose.KeyLike), true);
         });
         it('EdDSA works only with Ed25519 (jose also accepts Ed448)', async () => {
             const now = Math.floor(Date.now() / 1000);
