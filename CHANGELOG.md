@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** The library uses WebCrypto (`crypto.subtle`) to sign and verify JWTs. The `jose` package is no longer a dependency. On Fastly Compute, an app that checks the `Grip-Sig` header is about 1.1 MB smaller.
+- **Breaking:** The library uses WebCrypto (`crypto.subtle`) to sign and verify JWTs. The `jose` package is no longer a dependency. This makes the bundle smaller.
 - **Breaking:** Keys are `string`, `JsonWebKey`, `Uint8Array`, or `CryptoKey`. A Node.js `KeyObject` is no longer supported. No `jose` type is in the public types.
 - **Breaking:** `PemKey.getKeyLike()` now returns `Promise<CryptoKey>`. `JwkKey.getSecretOrKeyLike()` now returns `Promise<Uint8Array | CryptoKey>`.
 - **Breaking:** A private key (PKCS#8 PEM, or a JWK that has `d`) used as `verify_key` no longer verifies a `Grip-Sig` header. Use the public key.
