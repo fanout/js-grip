@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [unreleased]
+
+### Changed
+
+- **Breaking:** The library uses WebCrypto (`crypto.subtle`) to sign and verify JWTs. The `jose` package is no longer a dependency. This makes the bundle smaller.
+- **Breaking:** Keys are `string`, `JsonWebKey`, `Uint8Array`, or `CryptoKey`. A Node.js `KeyObject` is no longer supported. No `jose` type is in the public types.
+- **Breaking:** `PemKey.getKeyLike()` now returns `Promise<CryptoKey>`. `JwkKey.getSecretOrKeyLike()` now returns `Promise<Uint8Array | CryptoKey>`.
+- **Breaking:** A private key (PKCS#8 PEM, or a JWK that has `d`) used as `verify_key` no longer verifies a `Grip-Sig` header. Use the public key.
+- **Breaking:** Publishing with an empty JWT secret now fails with a `PublishError`. This also applies when `control_iss` is set and `key` is not set.
+- **Breaking:** The publish functions throw `PublishError` instead of `PublishException`. `PublishError` extends `Error`, and has the same `message` and `context` fields. ([#57](https://github.com/fanout/js-grip/issues/57))
+- **Breaking:** Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
+- `validateSig()` supports HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512. PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them. On Fastly Compute, EdDSA needs `@fastly/js-compute` 4.1 or later, and PS256, PS384, and PS512 do not work.
+- `validateSig()` rejects a token that has a `crit` header parameter.
+
+### Removed
+
+- **Breaking:** `PublishException`. Use `PublishError`.
+- **Breaking:** The export of `PUBLIC_KEY_FASTLY_FANOUT_PEM` and `PUBLIC_KEY_FASTLY_FANOUT_JWK` from `@fanoutio/grip`. Import them from `@fanoutio/grip/fastly-fanout`.
+- **Breaking:** The `GripUrlOrConfigs` type. Use `GripConfig | GripConfig[]`.
+
+### Fixed
+
+- `validateSig()` no longer throws for a key that is not valid base64, for example `'base64:='`. It returns `false`.
+- When `PublisherClient` cannot make the `Authorization` header, `publish()` now rejects with a `PublishError`.
+
+### How to upgrade
+
+- Replace a Node.js `KeyObject` key with a `CryptoKey`, a PEM string, or a JWK.
+- Replace `PublishException` with `PublishError`.
+- Import `PUBLIC_KEY_FASTLY_FANOUT_PEM` and `PUBLIC_KEY_FASTLY_FANOUT_JWK` from `@fanoutio/grip/fastly-fanout`.
+- Replace `GripUrlOrConfigs` with `GripConfig | GripConfig[]`.
+- If `verify_key` is a private key, use the public key.
+- If you publish with `control_iss` and no `key` (or an empty `key`), set a `key` that is not empty. Publishing now rejects with a `PublishError`.
+- If you call `PemKey.getKeyLike()` or `JwkKey.getSecretOrKeyLike()`, use the new return types: `Promise<CryptoKey>` and `Promise<Uint8Array | CryptoKey>`.
+- Use Node.js 22 or later. On Fastly Compute, use `@fastly/js-compute` 4.0 or later.
+
 ## [4.5.1] - 2026-12-16
 
 ### Fixed
@@ -204,7 +240,9 @@ v 1.2.6 12-10-2017  - Implement workaround for parseGripUri.
 v 1.2.7 12-13-2017  - Clean package dir.
 
 
-[unreleased]: https://github.com/fanout/js-grip/compare/v4.4.0...HEAD
+[unreleased]: https://github.com/fanout/js-grip/compare/v4.5.1...HEAD
+[4.5.1]: https://github.com/fanout/js-grip/compare/v4.5.0...v4.5.1
+[4.5.0]: https://github.com/fanout/js-grip/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/fanout/js-grip/compare/v4.3.2...v4.4.0
 [4.3.2]: https://github.com/fanout/js-grip/compare/v4.3.1...v4.3.2
 [4.3.1]: https://github.com/fanout/js-grip/compare/v4.3.0...v4.3.1

@@ -1,5 +1,10 @@
-import * as jose from 'jose';
 import { decodeBytesFromBase64String } from './base64.js';
+import {
+  assertCryptoKeyMatchesAlg,
+  getEcAlgForCurve,
+  getImportAlgorithm,
+  isJwsAlg,
+} from '../internal/jws.js';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -20,15 +25,42 @@ export class PemKey {
     this.keyString = keyString;
   }
 
-  async getKeyLike(alg: string) {
-    if (this.keyString.indexOf('-----BEGIN PRIVATE KEY-----') === 0) {
-      return jose.importPKCS8(this.keyString, alg);
+  // Imports the key as a CryptoKey for the JWS alg.
+  // A public key (SPKI) gets the 'verify' usage. A private key (PKCS#8) gets the 'sign' usage.
+  // Throws if the alg is not an asymmetric JWS alg, or if the key does not match the alg.
+  async getKeyLike(alg: string): Promise<CryptoKey> {
+    if (!isJwsAlg(alg) || alg.startsWith('HS')) {
+      throw new TypeError(`alg ${alg} cannot be used with a PEM key`);
     }
-    if (this.keyString.indexOf('-----BEGIN PUBLIC KEY-----') === 0) {
-      return jose.importSPKI(this.keyString, alg);
-    }
-    throw new Error('PEM type not supported.');
+    const body = this.keyString
+      .replace(/-----(BEGIN|END) (PUBLIC|PRIVATE) KEY-----/g, '')
+      .replace(/\s/g, '');
+    const der = decodeBytesFromBase64String(body);
+    const key = await crypto.subtle.importKey(
+      this.type === 'public' ? 'spki' : 'pkcs8',
+      der,
+      getImportAlgorithm(alg),
+      false,
+      [ this.type === 'public' ? 'verify' : 'sign' ],
+    );
+    assertCryptoKeyMatchesAlg(key, alg);
+    return key;
   }
+}
+
+// Returns the default JWS alg for a JWK that has no alg field.
+function getDefaultJwkAlg(jwk: JsonWebKey): string | undefined {
+  switch (jwk.kty) {
+    case 'oct':
+      return 'HS256';
+    case 'RSA':
+      return 'RS256';
+    case 'EC':
+      return getEcAlgForCurve(jwk.crv);
+    case 'OKP':
+      return jwk.crv === 'Ed25519' ? 'EdDSA' : undefined;
+  }
+  return undefined;
 }
 
 export class JwkKey {
@@ -37,12 +69,50 @@ export class JwkKey {
     this.jwk = jwk;
   }
 
-  async getSecretOrKeyLike(alg?: string) {
-    return jose.importJWK(this.jwk as jose.JWK, alg);
+  // For an 'oct' JWK, returns the bytes of the secret. The 'k' value can be base64url
+  // or base64, with or without padding. Otherwise, imports the key
+  // as a CryptoKey for the JWS alg. A key with a 'd' field gets the 'sign' usage,
+  // and a key with no 'd' field gets the 'verify' usage.
+  // If alg is given, it is used, and the alg field of the JWK is ignored.
+  // If alg is not given, the alg field of the JWK is used. If the JWK has no alg field,
+  // a default alg for the key type is used: HS256 for oct, RS256 for RSA,
+  // the ES alg of the curve for EC, and EdDSA for Ed25519.
+  // Throws if the alg is not supported, or if the key does not match the alg.
+  async getSecretOrKeyLike(alg?: string): Promise<Uint8Array | CryptoKey> {
+    const jwk = this.jwk;
+    const keyAlg = alg ?? jwk.alg ?? getDefaultJwkAlg(jwk);
+    if (!isJwsAlg(keyAlg)) {
+      throw new TypeError(`alg ${keyAlg} is not supported`);
+    }
+    if (jwk.kty === 'oct') {
+      if (!keyAlg.startsWith('HS')) {
+        throw new TypeError(`alg ${keyAlg} cannot be used with an oct JWK`);
+      }
+      if (typeof jwk.k !== 'string' || jwk.k === '') {
+        throw new TypeError('JWK has no "k" value');
+      }
+      return decodeBytesFromBase64String(jwk.k);
+    }
+    if (keyAlg.startsWith('HS')) {
+      throw new TypeError(`alg ${keyAlg} cannot be used with a ${jwk.kty} JWK`);
+    }
+    const keyData: JsonWebKey = { ...jwk };
+    delete keyData.alg;
+    delete keyData.use;
+    delete keyData.key_ops;
+    const key = await crypto.subtle.importKey(
+      'jwk',
+      keyData,
+      getImportAlgorithm(keyAlg),
+      false,
+      [ jwk.d != null ? 'sign' : 'verify' ],
+    );
+    assertCryptoKeyMatchesAlg(key, keyAlg);
+    return key;
   }
 }
 
-export function isSymmetricSecret(key: Uint8Array | jose.KeyLike | PemKey | JwkKey) {
+export function isSymmetricSecret(key: Uint8Array | CryptoKey | PemKey | JwkKey) {
   if (key instanceof Uint8Array) {
     return true;
   } else if (key instanceof PemKey) {
@@ -66,9 +136,9 @@ function isJsonWebKey(obj: unknown): obj is JsonWebKey {
   return (obj as JsonWebKey).kty != null;
 }
 
-export function loadKey(key: string | JsonWebKey | Uint8Array | jose.KeyLike): Uint8Array | jose.KeyLike | PemKey | JwkKey {
+export function loadKey(key: string | JsonWebKey | Uint8Array | CryptoKey): Uint8Array | CryptoKey | PemKey | JwkKey {
 
-  let result: string | JsonWebKey | Uint8Array | jose.KeyLike | PemKey | JwkKey = key;
+  let result: string | JsonWebKey | Uint8Array | CryptoKey | PemKey | JwkKey = key;
 
   if (typeof result === 'string' && result.startsWith('base64:')) {
     result = result.slice(7);

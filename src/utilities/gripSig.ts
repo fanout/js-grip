@@ -1,11 +1,10 @@
-import type * as jose from 'jose';
 import { type IGripConfig } from '../engine/IGripConfig.js';
 import { isSymmetricSecret, loadKey, JwkKey, PemKey } from './keys.js';
 import { validateSig } from './jwt.js';
 
 export type VerifyComponents = {
     verifyIss?: string;
-    verifyKey?: Uint8Array | jose.KeyLike | PemKey | JwkKey;
+    verifyKey?: Uint8Array | CryptoKey | PemKey | JwkKey;
 };
 
 export type ValidateGripSigResult = {

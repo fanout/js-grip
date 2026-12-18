@@ -1,7 +1,7 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
 import * as jose from 'jose';
-import { createSecretKey } from 'node:crypto';
+import { createPrivateKey, createPublicKey, createSecretKey } from 'node:crypto';
 import { JwkKey, PemKey, validateSig } from '../../../src/index.js';
 import {
     SAMPLEKEY_EC_PUBLIC_JWK,
@@ -95,7 +95,7 @@ describe('utilities/jwt', () => {
                     assert.strictEqual(await validateSig(token, new Uint8Array(0)), false);
                 });
                 it('returns false for an empty KeyObject secret', async () => {
-                    assert.strictEqual(await validateSig(token, createSecretKey(new Uint8Array(0))), false);
+                    assert.strictEqual(await validateSig(token, createSecretKey(new Uint8Array(0)) as unknown as CryptoKey), false);
                 });
                 it('returns false for an HMAC CryptoKey that reports length 0', async () => {
                     const secret = new TextEncoder().encode('grip-key');
@@ -148,7 +148,7 @@ describe('utilities/jwt', () => {
                   .setExpirationTime('1h');
                 const token = await signJwt.sign(privateKey1);
 
-                const publicKey1 = await jose.importSPKI(SAMPLEKEY_RSA_PUBLIC_PEM, 'RS256');
+                const publicKey1 = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PUBLIC_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [ 'verify' ]);
 
                 assert.ok(await validateSig(token, publicKey1));
             });
@@ -247,11 +247,11 @@ describe('utilities/jwt', () => {
 
                 assert.strictEqual(await validateSig(token, new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK)), false);
             });
-            it('does not validate an RS256 token that has no exp, with a KeyLike key', async () => {
+            it('does not validate an RS256 token that has no exp, with a CryptoKey key', async () => {
                 const token = await new jose.SignJWT({ 'claim': 'hello' })
                     .setProtectedHeader({ alg: 'RS256' })
                     .sign(rsaPrivateKey);
-                const publicKey = await jose.importSPKI(SAMPLEKEY_RSA_PUBLIC_PEM, 'RS256');
+                const publicKey = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PUBLIC_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [ 'verify' ]);
 
                 assert.strictEqual(await validateSig(token, publicKey), false);
             });
@@ -369,5 +369,75 @@ describe('utilities/jwt', () => {
                 assert.strictEqual(await validateSig('not-a-jwt', 'key=='), false);
             });
         });
+    });
+});
+
+describe('utilities/jwt #validateSig does not throw', () => {
+    let token: string;
+    before(async () => {
+        token = await new jose.SignJWT({ 'claim': 'hello' })
+            .setProtectedHeader({ alg: 'HS256' })
+            .setExpirationTime('1h')
+            .sign(textEncoder.encode('key=='));
+    });
+    it('returns false for a key that is not valid base64', async () => {
+        assert.strictEqual(await validateSig(token, 'base64:='), false);
+        assert.strictEqual(await validateSig(token, 'base64:a'), false);
+    });
+    it('returns false for a token that is not a string', async () => {
+        for (const value of [ null, undefined, 1, {}, [], new Uint8Array(1) ]) {
+            assert.strictEqual(await validateSig(value as unknown as string, 'key=='), false);
+        }
+    });
+    it('returns false for a key of a type that is not supported', async () => {
+        for (const value of [ null, undefined, 1, true, {}, [], { kty: 'oct', k: 'a2V5PT0' }, () => {} ]) {
+            assert.strictEqual(await validateSig(token, value as unknown as string), false);
+        }
+    });
+    it('returns false for a Node.js KeyObject', async () => {
+        const rsaToken = await new jose.SignJWT({ 'claim': 'hello' })
+            .setProtectedHeader({ alg: 'RS256' })
+            .setExpirationTime('1h')
+            .sign(createPrivateKey(SAMPLEKEY_RSA_PRIVATE_PEM));
+        assert.strictEqual(await validateSig(rsaToken, SAMPLEKEY_RSA_PUBLIC_PEM), true);
+        assert.strictEqual(await validateSig(rsaToken, createPublicKey(SAMPLEKEY_RSA_PUBLIC_PEM) as unknown as CryptoKey), false);
+        assert.strictEqual(await validateSig(token, createSecretKey(textEncoder.encode('key==')) as unknown as CryptoKey), false);
+    });
+    it('returns false for a CryptoKey that does not have the verify usage', async () => {
+        const key = await crypto.subtle.importKey('raw', textEncoder.encode('key=='), { name: 'HMAC', hash: 'SHA-256' }, false, [ 'sign' ]);
+        assert.strictEqual(await validateSig(token, key), false);
+    });
+});
+
+describe('utilities/jwt #validateSig with forms of an oct JWK k value', () => {
+    // These bytes give '+', '/', and '=' in base64.
+    const secret = new Uint8Array([ 0xfb, 0xff, 0xbf, 0x3e, 0x10 ]);
+    const forms = {
+        'base64 with padding': '+/+/PhA=',
+        'base64 without padding': '+/+/PhA',
+        'base64url': '-_-_PhA',
+        'base64url with padding': '-_-_PhA=',
+    };
+    let token: string;
+    before(async () => {
+        token = await new jose.SignJWT({ 'claim': 'hello' })
+            .setProtectedHeader({ alg: 'HS256' })
+            .setExpirationTime('1h')
+            .sign(secret);
+    });
+    for (const [ name, k ] of Object.entries(forms)) {
+        it(`verifies with k as ${name}`, async () => {
+            assert.deepStrictEqual(await new JwkKey({ kty: 'oct', k }).getSecretOrKeyLike('HS256'), secret);
+            assert.strictEqual(await validateSig(token, new JwkKey({ kty: 'oct', k })), true);
+            assert.strictEqual(await validateSig(token, JSON.stringify({ kty: 'oct', k })), true);
+        });
+    }
+    it('does not verify with an empty k', async () => {
+        assert.strictEqual(await validateSig(token, new JwkKey({ kty: 'oct', k: '' })), false);
+    });
+    it('does not verify a token whose signature is in base64 with padding', async () => {
+        const [ header, payload, signature ] = token.split('.');
+        const base64Signature = Buffer.from(signature, 'base64url').toString('base64');
+        assert.strictEqual(await validateSig(`${header}.${payload}.${base64Signature}`, new JwkKey({ kty: 'oct', k: forms.base64url })), false);
     });
 });

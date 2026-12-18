@@ -169,8 +169,8 @@ describe('loadKey', () => {
     assert.ok(loadedKey instanceof PemKey);
     assert.strictEqual(loadedKey.type, 'private');
   });
-  it('Loads jose.KeyLike object as itself', async () => {
-    const publicKey = await jose.importSPKI(SAMPLEKEY_RSA_PUBLIC_PEM, 'RS256')
+  it('Loads CryptoKey object as itself', async () => {
+    const publicKey = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PUBLIC_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [ 'verify' ]);
     const loadedKey = loadKey(publicKey);
     assert.ok(isKeyLike(loadedKey));
     assert.strictEqual(loadedKey.type, 'public');
@@ -193,5 +193,59 @@ describe('loadKey', () => {
   it('Loads Uint8Array encoding of JsonWebKey as JwkKey', async () => {
     const loadedKey = loadKey(textEncoder.encode(JSON.stringify(SAMPLEKEY_RSA_PRIVATE_JWK)));
     assert.ok(loadedKey instanceof JwkKey);
+  });
+});
+
+describe('JwkKey alg rules', () => {
+  it('uses a default alg when the JWK has no alg and no alg is given', async () => {
+    const key = await new JwkKey(SAMPLEKEY_EC_PUBLIC_JWK).getSecretOrKeyLike();
+    assert.ok(key instanceof CryptoKey);
+    assert.strictEqual(key.algorithm.name, 'ECDSA');
+    assert.strictEqual((key.algorithm as EcKeyAlgorithm).namedCurve, 'P-256');
+    assert.deepStrictEqual(key.usages, [ 'verify' ]);
+  });
+  it('uses the alg field of the JWK when no alg is given', async () => {
+    const key = await new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'PS384' }).getSecretOrKeyLike();
+    assert.ok(key instanceof CryptoKey);
+    assert.strictEqual(key.algorithm.name, 'RSA-PSS');
+    assert.strictEqual((key.algorithm as RsaHashedKeyAlgorithm).hash.name, 'SHA-384');
+  });
+  it('uses the given alg, and ignores the alg field of the JWK', async () => {
+    const key = await new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'RS384' }).getSecretOrKeyLike('PS256');
+    assert.ok(key instanceof CryptoKey);
+    assert.strictEqual(key.algorithm.name, 'RSA-PSS');
+    assert.strictEqual((key.algorithm as RsaHashedKeyAlgorithm).hash.name, 'SHA-256');
+    const secret = await new JwkKey({ ...SAMPLEKEY_HMAC_JWK, alg: 'HS512' }).getSecretOrKeyLike('HS256');
+    assert.ok(secret instanceof Uint8Array);
+  });
+  it('checks the key type against the given alg, also when the alg field of the JWK matches the key type', async () => {
+    await assert.rejects(new JwkKey({ ...SAMPLEKEY_RSA_PUBLIC_JWK, alg: 'RS256' }).getSecretOrKeyLike('HS256'), TypeError);
+    await assert.rejects(new JwkKey({ ...SAMPLEKEY_HMAC_JWK, alg: 'HS256' }).getSecretOrKeyLike('RS256'), TypeError);
+    await assert.rejects(new JwkKey({ ...SAMPLEKEY_EC_PUBLIC_JWK, alg: 'ES256' }).getSecretOrKeyLike('ES384'));
+  });
+  it('throws when the alg does not match the key type', async () => {
+    await assert.rejects(new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK).getSecretOrKeyLike('HS256'), TypeError);
+    await assert.rejects(new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK).getSecretOrKeyLike('ES256'));
+    await assert.rejects(new JwkKey(SAMPLEKEY_EC_PUBLIC_JWK).getSecretOrKeyLike('ES384'));
+    await assert.rejects(new JwkKey(SAMPLEKEY_HMAC_JWK).getSecretOrKeyLike('RS256'), TypeError);
+  });
+  it('throws for an alg that is not supported', async () => {
+    await assert.rejects(new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK).getSecretOrKeyLike('none'), TypeError);
+  });
+});
+
+describe('PemKey alg rules', () => {
+  it('throws for an HS alg', async () => {
+    await assert.rejects(new PemKey(SAMPLEKEY_RSA_PUBLIC_PEM).getKeyLike('HS256'), TypeError);
+  });
+  it('throws when the alg does not match the key', async () => {
+    await assert.rejects(new PemKey(SAMPLEKEY_RSA_PUBLIC_PEM).getKeyLike('ES256'));
+    await assert.rejects(new PemKey(SAMPLEKEY_EC_PUBLIC_PEM).getKeyLike('RS256'));
+    await assert.rejects(new PemKey(SAMPLEKEY_EC_PUBLIC_PEM).getKeyLike('ES384'));
+  });
+  it('gives a CryptoKey with the sign usage for a private key', async () => {
+    const key = await new PemKey(SAMPLEKEY_RSA_PRIVATE_PEM).getKeyLike('RS256');
+    assert.ok(key instanceof CryptoKey);
+    assert.deepStrictEqual(key.usages, [ 'sign' ]);
   });
 });

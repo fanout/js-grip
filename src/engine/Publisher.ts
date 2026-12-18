@@ -15,11 +15,6 @@ import {
     type VerifyComponents,
 } from '../utilities/index.js';
 
-/**
- * @deprecated
- */
-export type GripUrlOrConfigs = GripConfig | GripConfig[];
-
 export type GripConfig = string | IGripConfig;
 
 export type PublisherOptions = PublisherClientOptions & {

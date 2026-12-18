@@ -5,11 +5,11 @@ import {
     Item,
     Format,
     PublisherClient,
-    PublishException,
+    PublishError,
     encodeBytesToBase64String,
-    PUBLIC_KEY_FASTLY_FANOUT_JWK,
     JwkKey,
 } from '../../../src/index.js';
+import { PUBLIC_KEY_FASTLY_FANOUT_JWK } from '../../../src/fastly-fanout/index.js';
 
 class TestFormat extends Format {
     content: string;
@@ -223,7 +223,7 @@ describe('PublisherClient', () => {
             await assert.rejects(async () => {
                 await pcc.publish('channel', itm);
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, 'fail');
                 return true;
             });
@@ -267,7 +267,7 @@ describe('PublisherClient', () => {
             await assert.rejects(async () => {
                 await pcc.publish('channel', itm);
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, '\"result\"');
                 assert.strictEqual(ex.context.statusCode, 300);
                 return true;
@@ -295,7 +295,7 @@ describe('PublisherClient', () => {
             await assert.rejects(async () => {
                 await pcc.publish('channel', itm);
             }, ex => {
-                assert.ok(ex instanceof PublishException);
+                assert.ok(ex instanceof PublishError);
                 assert.strictEqual(ex.message, 'Connection closed unexpectedly');
                 assert.strictEqual(ex.context.statusCode, 300);
                 return true;
