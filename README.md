@@ -10,6 +10,16 @@ Supported GRIP servers include:
 
 Authors: Katsuyuki Omuro <komuro@fastly.com>, Konstantin Bokarius <kon@fanout.io>
 
+## New for v5
+
+### Breaking changes
+
+- The library uses WebCrypto instead of the `jose` package to sign and verify JWTs. Keys are `string`, `JsonWebKey`, `Uint8Array`, or `CryptoKey`. A Node.js `KeyObject` is no longer supported.
+- `PublishException` is replaced by `PublishError`, which extends `Error`.
+- Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
+
+For the full list and how to upgrade, see [CHANGELOG.md](CHANGELOG.md).
+
 ## New for v4
 
 ### Breaking changes
