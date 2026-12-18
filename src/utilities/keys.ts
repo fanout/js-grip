@@ -66,83 +66,69 @@ function isJsonWebKey(obj: unknown): obj is JsonWebKey {
   return (obj as JsonWebKey).kty != null;
 }
 
+// Key text that starts with '-----BEGIN', but is not a SPKI public key or a PKCS#8 private key.
+// loadKey() returns it so that the text is not used as a secret.
+// getKeyLike() always throws.
+class UnsupportedPemKey extends PemKey {
+  constructor(keyString: string) {
+    super('-----BEGIN PUBLIC KEY-----');
+    this.keyString = keyString;
+    this.type = /^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(keyString) ? 'private' : 'public';
+  }
+
+  override async getKeyLike(_alg: string): Promise<never> {
+    throw new Error('PEM type not supported.');
+  }
+}
+
+// Returns a PemKey or JwkKey if the text, without the whitespace before and after it,
+// is a PEM or a JWK. Otherwise, returns null.
+// Text that starts with '-----BEGIN' always gives a PemKey.
+function parseKeyText(text: string): PemKey | JwkKey | null {
+  const keyText = text.trim();
+  if (keyText.startsWith('-----BEGIN')) {
+    return isPem(keyText) ? new PemKey(keyText) : new UnsupportedPemKey(keyText);
+  }
+  if (keyText.startsWith('{')) {
+    let jsonObj: unknown = null;
+    try {
+      jsonObj = JSON.parse(keyText);
+    } catch {
+    }
+    if (isJsonWebKey(jsonObj)) {
+      return new JwkKey(jsonObj);
+    }
+  }
+  return null;
+}
+
+// Loads a key from a GRIP configuration value.
+// - A string that starts with 'base64:' is decoded to a Uint8Array first.
+// - A string or Uint8Array whose text is a PEM (SPKI or PKCS#8) or a JWK gives a PemKey or JwkKey.
+//   Whitespace before and after the text is ignored.
+// - Text that starts with '-----BEGIN' but is not a SPKI or PKCS#8 PEM gives a PemKey
+//   that cannot be imported. It is not used as a secret.
+// - Any other string gives the Uint8Array of its UTF-8 bytes, with no change to whitespace.
+//   Any other Uint8Array is returned as it is.
+// - A JsonWebKey object gives a JwkKey.
 export function loadKey(key: string | JsonWebKey | Uint8Array | jose.KeyLike): Uint8Array | jose.KeyLike | PemKey | JwkKey {
 
-  let result: string | JsonWebKey | Uint8Array | jose.KeyLike | PemKey | JwkKey = key;
+  let result: string | JsonWebKey | Uint8Array | jose.KeyLike = key;
 
   if (typeof result === 'string' && result.startsWith('base64:')) {
-    result = result.slice(7);
-    result = decodeBytesFromBase64String(result);
-  }
-
-  // If the array starts with five hyphens,
-  // it might be a PEM-encoded SPKI or PKCS#8 key
-  if (result instanceof Uint8Array && result.at(0) === 45 &&
-    result.at(1) === 45 &&
-    result.at(2) === 45 &&
-    result.at(3) === 45 &&
-    result.at(4) === 45
-  ) {
-    let keyString: string | null = null;
-    try {
-      keyString = textDecoder.decode(result);
-    } catch {
-    }
-
-    if (keyString != null) {
-      if (isPem(keyString)) {
-        result = new PemKey(keyString);
-      }
-    }
+    result = decodeBytesFromBase64String(result.slice(7));
   }
 
   if (typeof result === 'string') {
-    if (isPem(result)) {
-      result = new PemKey(result);
-    }
+    return parseKeyText(result) ?? textEncoder.encode(result);
   }
 
-  // '{'
-  if (result instanceof Uint8Array && result.at(0) === 123) {
-    let keyString: string | null = null;
-    try {
-      keyString = textDecoder.decode(result);
-    } catch {
-    }
-
-    if (keyString != null) {
-      let jsonObj: unknown = null;
-      try {
-        jsonObj = JSON.parse(keyString);
-      } catch {
-      }
-
-      if (jsonObj != null && isJsonWebKey(jsonObj)) {
-        result = new JwkKey(jsonObj);
-      }
-    }
-  }
-
-  if (typeof result === 'string') {
-    if (result.startsWith('{')) {
-      let jsonObj: unknown = null;
-      try {
-        jsonObj = JSON.parse(result);
-      } catch {
-      }
-
-      if (jsonObj != null && isJsonWebKey(jsonObj)) {
-        result = new JwkKey(jsonObj);
-      }
-    }
+  if (result instanceof Uint8Array) {
+    return parseKeyText(textDecoder.decode(result)) ?? result;
   }
 
   if (isJsonWebKey(result)) {
-    result = new JwkKey(result);
-  }
-
-  if (typeof result === 'string') {
-    result = textEncoder.encode(result);
+    return new JwkKey(result);
   }
 
   return result;
