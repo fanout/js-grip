@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { webcrypto as crypto } from 'node:crypto';
-import * as jose from 'jose';
 import {
   encodeBytesToBase64String,
   decodeBytesFromBase64String,
@@ -22,11 +21,8 @@ import {
 
 const textEncoder = new TextEncoder();
 
-function isKeyLike(key: Uint8Array | jose.KeyLike | PemKey | JwkKey): key is jose.KeyLike {
-  if (key instanceof Uint8Array || key instanceof PemKey || key instanceof JwkKey) {
-    return false;
-  }
-  return true;
+function isCryptoKey(key: Uint8Array | CryptoKey | PemKey | JwkKey): key is CryptoKey {
+  return key instanceof CryptoKey;
 }
 
 describe('PemKey', () => {
@@ -73,19 +69,19 @@ describe('JwkKey', () => {
     it('Private Key - RS256', async() => {
       const jwkKey = new JwkKey(SAMPLEKEY_RSA_PRIVATE_JWK);
       const keyLike = await jwkKey.getSecretOrKeyLike();
-      assert.ok(isKeyLike(keyLike));
+      assert.ok(isCryptoKey(keyLike));
       assert.strictEqual(keyLike.type, 'private');
     });
     it('Public Key - RS256', async() => {
       const jwkKey = new JwkKey(SAMPLEKEY_RSA_PUBLIC_JWK);
       const keyLike = await jwkKey.getSecretOrKeyLike();
-      assert.ok(isKeyLike(keyLike));
+      assert.ok(isCryptoKey(keyLike));
       assert.strictEqual(keyLike.type, 'public');
     });
     it('Public Key - ES256', async() => {
       const jwkKey = new JwkKey(SAMPLEKEY_EC_PUBLIC_JWK);
       const keyLike = await jwkKey.getSecretOrKeyLike();
-      assert.ok(isKeyLike(keyLike));
+      assert.ok(isCryptoKey(keyLike));
       assert.strictEqual(keyLike.type, 'public');
     });
     it('Symmetric Key - HS256', async() => {
@@ -113,12 +109,12 @@ describe('isSymmetricSecret', () => {
     const loadedKey = loadKey(SAMPLEKEY_RSA_PRIVATE_JWK);
     assert.ok(!isSymmetricSecret(loadedKey));
   })
-  it('says jose.KeyLike is symmetric for \'secret\' key', async () => {
+  it('says CryptoKey is symmetric for \'secret\' key', async () => {
     const loadedKey = await crypto.subtle.importKey('raw', textEncoder.encode(SAMPLEKEY_HMAC_JWK.k),
       { name: 'HMAC', hash: 'SHA-256', }, false, ['verify']);
     assert.ok(isSymmetricSecret(loadedKey));
   });
-  it('says jose.KeyLike is not symmetric for non-\'secret\' key', async () => {
+  it('says CryptoKey is not symmetric for non-\'secret\' key', async () => {
     const loadedKey = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PRIVATE_JWK,
       { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', }, false, ['sign']);
     assert.ok(!isSymmetricSecret(loadedKey));
@@ -172,7 +168,7 @@ describe('loadKey', () => {
   it('Loads CryptoKey object as itself', async () => {
     const publicKey = await crypto.subtle.importKey('jwk', SAMPLEKEY_RSA_PUBLIC_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [ 'verify' ]);
     const loadedKey = loadKey(publicKey);
-    assert.ok(isKeyLike(loadedKey));
+    assert.ok(isCryptoKey(loadedKey));
     assert.strictEqual(loadedKey.type, 'public');
   });
   it('Loads base64 string that encodes a PEM as PemKey', async () => {
