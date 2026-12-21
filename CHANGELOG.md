@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `loadKey()` now detects PEM and JWK key text that has whitespace before or after it. Key text that starts with `-----BEGIN` but is not a supported PEM type (SPKI `PUBLIC KEY` or PKCS#8 `PRIVATE KEY`) is not used as a secret.
+- When `control_iss` is set, `verify_key` is not set, and `key` is a public or private key, no `Grip-Sig` is signed. Before, the result depended on the runtime.
 
 ## [4.6.0] - 2026-12-21
 

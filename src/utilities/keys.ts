@@ -68,16 +68,13 @@ function isJsonWebKey(obj: unknown): obj is JsonWebKey {
 
 // Key text that starts with '-----BEGIN', but is not a SPKI public key or a PKCS#8 private key.
 // loadKey() returns it so that the text is not used as a secret.
-// getKeyLike() always throws.
+// The text is neither of the two PEM types that PemKey.getKeyLike() imports,
+// so getKeyLike() throws.
 class UnsupportedPemKey extends PemKey {
   constructor(keyString: string) {
     super('-----BEGIN PUBLIC KEY-----');
     this.keyString = keyString;
     this.type = /^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(keyString) ? 'private' : 'public';
-  }
-
-  override async getKeyLike(_alg: string): Promise<never> {
-    throw new Error('PEM type not supported.');
   }
 }
 
