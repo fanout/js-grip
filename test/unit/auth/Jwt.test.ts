@@ -48,7 +48,8 @@ describe('auth/Jwt', () => {
             assert.deepStrictEqual(result.protectedHeader, { alg });
             assert.strictEqual(result.payload.iss, 'foo');
             const exp = result.payload.exp as number;
-            assert.ok(exp >= now + 600 && exp <= now + 601, `exp ${exp}, now ${now}`);
+            // The token is built before now is read, so exp can be 1 second less than now + 600.
+            assert.ok(exp >= now + 599 && exp <= now + 600, `exp ${exp}, now ${now}`);
             assert.strictEqual(await validateSig(token, ourKey, 'foo'), true);
         }
 
