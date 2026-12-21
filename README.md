@@ -164,11 +164,12 @@ encodes keys in PEM or JWK formats. See [More on Keys](#more-on-keys).
 > NOTE: If your origin application is running on Fastly Compute, use `@fastly/js-compute` 4.0 or later.
 > Earlier versions do not support PEM-formatted keys.
 
-> NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
-> `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
-> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
-> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
+> NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is a symmetric secret,
+> then `key` is also the verify key. A symmetric secret is a string or bytes that are not key text
+> (see [More on Keys](#more-on-keys)), an `oct` JWK, or a `CryptoKey` whose `type` is `secret`.
+> If `key` is not a symmetric secret, there is no verify key. This includes a public or private key in any form
+> (PEM text or JWK text, with or without whitespace before it, a JWK object, or a `CryptoKey`), and text that starts
+> with `-----BEGIN` but is not a supported PEM type.
 
 #### Fastly Fanout as a GRIP proxy
 
@@ -302,11 +303,12 @@ will both be `false`.
 If your publisher does not require validation, then the signature is not checked. `isSigned` will be `false`,
 and `isProxied` will be `true` if `Grip-Sig` is present, and `false` if it is not present.
 
-> NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
-> `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
-> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
-> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
+> NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is a symmetric secret,
+> then `key` is also the verify key. A symmetric secret is a string or bytes that are not key text
+> (see [More on Keys](#more-on-keys)), an `oct` JWK, or a `CryptoKey` whose `type` is `secret`.
+> If `key` is not a symmetric secret, there is no verify key. This includes a public or private key in any form
+> (PEM text or JWK text, with or without whitespace before it, a JWK object, or a `CryptoKey`), and text that starts
+> with `-----BEGIN` but is not a supported PEM type.
 
 ### Subscribing
 
@@ -807,11 +809,12 @@ On Fastly Compute, EdDSA needs `@fastly/js-compute` 4.1 or later, and PS256, PS3
 > NOTE: If your origin application is running on Fastly Compute, use `@fastly/js-compute` 4.0 or later.
 > Earlier versions do not support PEM-formatted keys.
 
-> NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
-> `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
-> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
-> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
+> NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is a symmetric secret,
+> then `key` is also the verify key. A symmetric secret is a string or bytes that are not key text
+> (see [More on Keys](#more-on-keys)), an `oct` JWK, or a `CryptoKey` whose `type` is `secret`.
+> If `key` is not a symmetric secret, there is no verify key. This includes a public or private key in any form
+> (PEM text or JWK text, with or without whitespace before it, a JWK object, or a `CryptoKey`), and text that starts
+> with `-----BEGIN` but is not a supported PEM type.
 
 ### Detailed Breaking Changes
 
