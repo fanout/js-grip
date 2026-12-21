@@ -28,11 +28,11 @@ function getJwkTextKty(text: string): unknown {
 // and verify_key is not set. If the result is false, there is no verify key.
 // If the result is true, getVerifyComponents() also needs loadKey(key) to give a symmetric secret.
 // These rules do not ignore whitespace:
-// - Text that starts with '-----BEGIN PUBLIC KEY-----' or '-----BEGIN PRIVATE KEY-----' is not a secret.
-// - Text that starts with '{' and is a JWK is a secret only if its kty is 'oct'.
-// - Any other string or Uint8Array is a secret.
-// - A JsonWebKey object is a secret only if its kty is 'oct'.
-// - Any other object is a secret only if its type is 'secret'.
+// - Text that starts with '-----BEGIN PUBLIC KEY-----' or '-----BEGIN PRIVATE KEY-----' cannot be the verify key.
+// - Text that starts with '{' and is a JWK can be the verify key only if its kty is 'oct'.
+// - Any other string or Uint8Array can be the verify key.
+// - A JsonWebKey object can be the verify key only if its kty is 'oct'.
+// - Any other object can be the verify key only if its type is 'secret'.
 // A string that starts with 'base64:' is decoded first. This throws if it is not valid base64.
 export function isSymmetricVerifyFallbackKey(key: string | JsonWebKey | Uint8Array | jose.KeyLike): boolean {
     let value = key;

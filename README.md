@@ -153,9 +153,9 @@ encodes keys in PEM or JWK formats. See [More on Keys](#more-on-keys).
 
 > NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
 > `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value.
-> - If `key` is PEM text that starts with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, there is no verify key.
-> - If `key` is any other public or private key, the verify key is empty. No `Grip-Sig` is accepted as signed: `needsSigned` is `true` and `isSigned` is `false`.
+> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
+> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
+> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM or JWK text with whitespace before it, or a PEM type that is not supported.
 
 #### Fastly Fanout as a GRIP proxy
 
@@ -291,9 +291,9 @@ and `isProxied` will be `true` if `Grip-Sig` is present, and `false` if it is no
 
 > NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
 > `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value.
-> - If `key` is PEM text that starts with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, there is no verify key.
-> - If `key` is any other public or private key, the verify key is empty. No `Grip-Sig` is accepted as signed: `needsSigned` is `true` and `isSigned` is `false`.
+> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
+> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
+> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM or JWK text with whitespace before it, or a PEM type that is not supported.
 
 ### Subscribing
 
@@ -789,9 +789,9 @@ It cannot verify or sign tokens. Other text is a secret, with no change to its w
 
 > NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
 > `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value.
-> - If `key` is PEM text that starts with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, there is no verify key.
-> - If `key` is any other public or private key, the verify key is empty. No `Grip-Sig` is accepted as signed: `needsSigned` is `true` and `isSigned` is `false`.
+> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
+> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
+> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM or JWK text with whitespace before it, or a PEM type that is not supported.
 
 ### Detailed Breaking Changes
 

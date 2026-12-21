@@ -1,6 +1,6 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
-import { generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import * as jose from 'jose';
 import {
     evaluateGripSig,
@@ -290,6 +290,19 @@ describe('loadKey key text detection', () => {
                 const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
                 assert.deepStrictEqual(getVerifyComponents(config)?.verifyKey, textEncoder.encode(secret), formName);
                 assert.deepStrictEqual(await new Publisher(config).validateGripSig(token), { isProxied: true, needsSigned: true, isSigned: true }, formName);
+            }
+        });
+        it('has no verify key for a key that is not a secret and has no whitespace before it', () => {
+            const values: [ string, string | Uint8Array | JsonWebKey | KeyObject ][] = [
+                ...keyForms(`${SAMPLEKEY_RSA_PRIVATE_PEM}\n\n`).map(([ name, value ]) => [ `PKCS#8 PEM with newlines after it, ${name}`, value ] as [ string, string | Uint8Array ]),
+                ...keyForms(JSON.stringify(SAMPLEKEY_RSA_PRIVATE_JWK)).map(([ name, value ]) => [ `private RSA JWK text, ${name}`, value ] as [ string, string | Uint8Array ]),
+                [ 'private RSA JWK object', SAMPLEKEY_RSA_PRIVATE_JWK ],
+                [ 'private RSA KeyObject', createPrivateKey(SAMPLEKEY_RSA_PRIVATE_PEM) ],
+            ];
+            for (const [ name, value ] of values) {
+                const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
+                assert.strictEqual(getVerifyComponents(config), undefined, name);
+                assert.deepStrictEqual(getVerifyComponents({ ...config, verify_iss: 'foo' }), { verifyIss: 'foo', verifyKey: undefined }, name);
             }
         });
         it('has no verify key for a PKCS#8 PEM with no whitespace', () => {
