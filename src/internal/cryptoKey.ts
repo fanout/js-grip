@@ -4,7 +4,7 @@
 import { JwkKey, PemKey } from '../utilities/keys.js';
 import { assertCryptoKeyMatchesAlg, getImportAlgorithm, type JwsAlg } from './jws.js';
 
-// An empty HMAC secret gives a signature that anyone can create.
+// Returns true if the key is a Uint8Array of length 0, or an HMAC CryptoKey of length 0.
 function isEmptySecret(key: Uint8Array | CryptoKey) {
     if (key instanceof Uint8Array) {
         return key.length === 0;
