@@ -81,9 +81,9 @@ class UnsupportedPemKey extends PemKey {
   }
 }
 
-// Key text that is a JSON object with no 'kty' field, for example a JWK Set.
+// Key text that is a JSON object with a missing or null 'kty', for example a JWK Set.
 // loadKey() returns it so that the text is not used as a secret.
-// JwkKey.getSecretOrKeyLike() throws for a JWK with no 'kty', so the key cannot be imported.
+// JwkKey.getSecretOrKeyLike() throws for a JWK with a missing or null 'kty', so the key cannot be imported.
 class UnsupportedJwkKey extends JwkKey {
 }
 
@@ -92,9 +92,9 @@ function isPlainObject(obj: unknown): obj is Record<string, unknown> {
 }
 
 // Returns a PemKey or JwkKey if the text, without the whitespace before and after it,
-// is a PEM, a JWK, or a JSON object with no 'kty'. Otherwise, returns null.
+// is a PEM, a JWK, or a JSON object with a missing or null 'kty'. Otherwise, returns null.
 // Text that starts with '-----BEGIN' always gives a PemKey.
-// Text that is a JSON object with no 'kty' gives an UnsupportedJwkKey.
+// Text that is a JSON object with a missing or null 'kty' gives an UnsupportedJwkKey.
 function parseKeyText(text: string): PemKey | JwkKey | null {
   const keyText = text.trim();
   if (keyText.startsWith('-----BEGIN')) {
@@ -122,7 +122,7 @@ function parseKeyText(text: string): PemKey | JwkKey | null {
 //   Whitespace before and after the text is ignored.
 // - Text that starts with '-----BEGIN' but is not a SPKI or PKCS#8 PEM gives a PemKey
 //   that cannot be imported. It is not used as a secret.
-// - Text that is a JSON object with no 'kty' field (for example a JWK Set) gives a JwkKey
+// - Text that is a JSON object with a missing or null 'kty' (for example a JWK Set) gives a JwkKey
 //   that cannot be imported. It is not used as a secret.
 // - Any other string gives the Uint8Array of its UTF-8 bytes, with no change to whitespace.
 //   Any other Uint8Array is returned as it is.

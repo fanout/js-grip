@@ -155,7 +155,7 @@ encodes keys in PEM or JWK formats. See [More on Keys](#more-on-keys).
 > `key` can also be the verify key:
 > - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
 > - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
-> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty`.
+> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
 
 #### Fastly Fanout as a GRIP proxy
 
@@ -293,7 +293,7 @@ and `isProxied` will be `true` if `Grip-Sig` is present, and `false` if it is no
 > `key` can also be the verify key:
 > - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
 > - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
-> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty`.
+> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
 
 ### Subscribing
 
@@ -783,7 +783,7 @@ In these cases, they will be converted to CryptoKey or KeyObject as they are rea
 Whitespace before and after PEM or JWK text is ignored (the rules of `String.prototype.trim()`).
 Text that starts with `-----BEGIN` but is not a SPKI `PUBLIC KEY` or a PKCS#8 `PRIVATE KEY` is not used as a secret.
 It cannot verify or sign tokens.
-Key text that is a JSON object with no `kty` field (for example a JWK Set) is also not used as a secret. It cannot verify or sign tokens.
+Key text that is a JSON object with no `kty` value (for example a JWK Set) is also not used as a secret. It cannot verify or sign tokens.
 Other text is a secret, with no change to its whitespace.
 
 > NOTE: If your origin application is running on Fastly Compute,
@@ -793,7 +793,7 @@ Other text is a secret, with no change to its whitespace.
 > `key` can also be the verify key:
 > - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
 > - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
-> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty`.
+> - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
 
 ### Detailed Breaking Changes
 

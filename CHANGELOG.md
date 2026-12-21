@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `loadKey()` now treats key text that is a JSON object with no `kty` field (for example a JWK Set) as a key that is not supported. It is not used as a secret.
+- `loadKey()` now treats key text that is a JSON object with no `kty` value (for example a JWK Set) as a key that is not supported. It is not used as a secret to sign or verify tokens.
 
 ## [4.6.1] - 2026-12-21
 
