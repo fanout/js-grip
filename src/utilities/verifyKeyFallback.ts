@@ -31,7 +31,7 @@ function getJwkTextKty(text: string): unknown {
 // - Text that starts with '{' and is a JWK can be the verify key only if its kty is 'oct'.
 // - Any other string or Uint8Array can be the verify key.
 // - A JsonWebKey object can be the verify key only if its kty is 'oct'.
-// - Any other object can be the verify key only if it is a CryptoKey whose type is 'secret'.
+// - Any other object can be the verify key only if its type is 'secret' (for example a secret CryptoKey).
 // A string that starts with 'base64:' is decoded first. This throws if it is not valid base64.
 export function isSymmetricVerifyFallbackKey(key: string | JsonWebKey | Uint8Array | CryptoKey): boolean {
     let value = key;
