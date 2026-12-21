@@ -12,12 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** The library uses WebCrypto (`crypto.subtle`) to sign and verify JWTs. The `jose` package is no longer a dependency. This makes the bundle smaller.
 - **Breaking:** Keys are `string`, `JsonWebKey`, `Uint8Array`, or `CryptoKey`. A Node.js `KeyObject` is no longer supported. No `jose` type is in the public types.
 - **Breaking:** `PemKey.getKeyLike()` now returns `Promise<CryptoKey>`. `JwkKey.getSecretOrKeyLike()` now returns `Promise<Uint8Array | CryptoKey>`.
+- **Breaking:** `PemKey.getKeyLike()` throws for an HS alg (HS256, HS384, or HS512). A private PEM or JWK gives a `CryptoKey` that can only sign. When `JwkKey.getSecretOrKeyLike()` gets no alg, it uses the `alg` field of the JWK, or a default alg for the key type.
 - **Breaking:** A private key (PKCS#8 PEM, or a JWK that has `d`) used as `verify_key` no longer verifies a `Grip-Sig` header. Use the public key.
 - **Breaking:** Publishing with an empty JWT secret now fails with a `PublishError`. This also applies when `control_iss` is set and `key` is not set.
-- **Breaking:** The publish functions throw `PublishError` instead of `PublishException`. `PublishError` extends `Error`, and has the same `message` and `context` fields. ([#57](https://github.com/fanout/js-grip/issues/57))
+- **Breaking:** The publish functions throw `PublishError` instead of `PublishException`. `PublishError` extends `Error`, and has the same `message` and `context` fields. `JSON.stringify()` of the error does not include `message`. ([#57](https://github.com/fanout/js-grip/issues/57))
 - **Breaking:** Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
+- **Breaking:** `validateSig()` does not accept ES256K or Ed448 tokens.
+- **Breaking:** `validateSig()` accepts only compact tokens (three parts) in strict base64url: no padding, no `+` or `/`, and no whitespace. It rejects a token that has a `crit` header parameter.
+- **Breaking:** The `k` value of an `oct` JWK must be base64 or base64url. Other characters throw a `TypeError`.
 - `validateSig()` supports HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512. PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them. On Fastly Compute, EdDSA needs `@fastly/js-compute` 4.1 or later, and PS256, PS384, and PS512 do not work.
-- `validateSig()` rejects a token that has a `crit` header parameter.
 
 ### Removed
 
