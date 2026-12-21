@@ -499,3 +499,25 @@ describe('utilities/jwt #validateSig with forms of an oct JWK k value', () => {
         assert.strictEqual(await validateSig(`${header}.${payload}.${base64Signature}`, new JwkKey({ kty: 'oct', k: forms.base64url })), false);
     });
 });
+
+describe('utilities/jwt #validateSig with no global CryptoKey', () => {
+    it('verifies a token with a Uint8Array secret', async () => {
+        const secret = textEncoder.encode('my secret');
+        const token = await new jose.SignJWT({ 'claim': 'hello' })
+            .setProtectedHeader({ alg: 'HS256' })
+            .setExpirationTime('1h')
+            .sign(secret);
+        const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'CryptoKey');
+        assert.ok(descriptor != null);
+        delete (globalThis as { CryptoKey?: unknown }).CryptoKey;
+        try {
+            assert.strictEqual(typeof (globalThis as { CryptoKey?: unknown }).CryptoKey, 'undefined');
+            assert.strictEqual(await validateSig(token, secret), true);
+            assert.strictEqual(await validateSig(token, textEncoder.encode('other secret')), false);
+            assert.strictEqual(await validateSig(token, 'my secret'), true);
+        } finally {
+            Object.defineProperty(globalThis, 'CryptoKey', descriptor);
+        }
+        assert.strictEqual(typeof CryptoKey, 'function');
+    });
+});
