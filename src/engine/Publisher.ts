@@ -5,9 +5,10 @@ import {
     HttpResponseFormat,
     HttpStreamFormat,
 } from '../data/index.js';
-import { type IPublisherClient } from './IPublisherClient.js';
+import { type IPublisherClient, type PublishEntry } from './IPublisherClient.js';
+import { validateMaxRequestBytes } from './validateMaxRequestBytes.js';
 import { type IGripConfig } from './IGripConfig.js';
-import { PublisherClient, PublisherClientOptions } from './PublisherClient.js';
+import { PublisherClient, type PublisherClientOptions } from './PublisherClient.js';
 import {
     evaluateGripSig,
     parseGripUri,
@@ -34,6 +35,7 @@ export class Publisher {
     public prefix: string | undefined;
 
     constructor(config?: GripConfig | GripConfig[], publisherOptions?: PublisherOptions) {
+        validateMaxRequestBytes(publisherOptions?.maxRequestBytes);
         this.applyConfigs(config ?? [], publisherOptions);
         this.prefix = publisherOptions?.prefix;
     }
@@ -56,6 +58,7 @@ export class Publisher {
             gripConfig,
             {
                 fetch: publisherClientOptions?.fetch,
+                maxRequestBytes: publisherClientOptions?.maxRequestBytes,
             }
         );
         this.addClient(client);
@@ -72,6 +75,30 @@ export class Publisher {
     // or rejected with an exception describing the failure if the publish fails.
     async publish(channel: string, item: IItem) {
         await Promise.all(this.clients.map((client) => client.publish((this.prefix ?? '') + channel, item)));
+    }
+
+    // Publish many items with as few requests as possible to each configured endpoint.
+    // Pass a list of entries, each with a channel and an item, or pass one channel and a list of items.
+    // The prefix is added to each channel.
+    // A client that has no publishItems method gets one publish call for each entry, one after the other.
+    // This function returns a promise which is resolved when the publish is complete,
+    // or rejected with an exception describing the failure if the publish fails.
+    publishItems(entries: readonly PublishEntry[]): Promise<void>;
+    publishItems(channel: string, items: readonly IItem[]): Promise<void>;
+    async publishItems(entriesOrChannel: readonly PublishEntry[] | string, items?: readonly IItem[]): Promise<void> {
+        const source: readonly PublishEntry[] = typeof entriesOrChannel === 'string'
+            ? (items ?? []).map((item) => ({ channel: entriesOrChannel, item }))
+            : entriesOrChannel;
+        const entries = source.map(({ channel, item }) => ({ channel: (this.prefix ?? '') + channel, item }));
+        await Promise.all(this.clients.map(async (client) => {
+            if (client.publishItems != null) {
+                await client.publishItems(entries);
+                return;
+            }
+            for (const entry of entries) {
+                await client.publish(entry.channel, entry.item);
+            }
+        }));
     }
 
     // A utility method for publishing an item to the specified channel on the configured endpoint

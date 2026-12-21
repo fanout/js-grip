@@ -4,6 +4,8 @@ import {
     Auth,
     Item,
     Format,
+    type IItem,
+    type PublishEntry,
     PublisherClient,
     PublishException,
     encodeBytesToBase64String,
@@ -300,6 +302,211 @@ describe('PublisherClient', () => {
                 assert.strictEqual(ex.context.statusCode, 300);
                 return true;
             });
+        });
+    });
+    describe('#constructor maxRequestBytes', () => {
+        for (const value of [0, -1, 1.5, NaN, Infinity]) {
+            it(`throws RangeError for ${value}`, () => {
+                assert.throws(() => {
+                    new PublisherClient({ control_uri: 'https://www.example.com/' }, { maxRequestBytes: value });
+                }, RangeError);
+            });
+        }
+        it('accepts a positive integer', () => {
+            assert.doesNotThrow(() => {
+                new PublisherClient({ control_uri: 'https://www.example.com/' }, { maxRequestBytes: 1 });
+            });
+        });
+    });
+    describe('#publish body', () => {
+        it('sends the same body as JSON.stringify of the exported item with channel last', async () => {
+            const itm = new Item(new TestFormat('bodyval'), 'id1', 'id0');
+            let body = '';
+            const pcc = new PublisherClient({
+                control_uri: 'https://www.example.com/',
+            }, {
+                async fetch(url, init) {
+                    body = String(init?.body);
+                    return new Response();
+                }
+            });
+            await pcc.publish('channel', itm);
+            assert.strictEqual(body, JSON.stringify({ items: [{ ...itm.export(), channel: 'channel' }] }));
+            assert.ok(body.endsWith('"channel":"channel"}]}'));
+        });
+    });
+    describe('#publishItems', () => {
+        const makeEntries = (n: number): PublishEntry[] =>
+            Array.from({ length: n }, (_, k) => ({
+                channel: `chan${k}`,
+                item: new Item(new TestFormat(`content${k}`)),
+            }));
+        const expectedItem = (entry: PublishEntry) => ({ ...entry.item.export(), channel: entry.channel });
+        const itemBytes = (entry: PublishEntry) => textEncoder.encode(JSON.stringify(expectedItem(entry))).length;
+        const bodyBytes = (entries: PublishEntry[]) =>
+            textEncoder.encode(JSON.stringify({ items: entries.map(expectedItem) })).length;
+        const makeRecorder = (maxRequestBytes?: number, respond?: (n: number) => Response) => {
+            const bodies: string[] = [];
+            const headersList: Headers[] = [];
+            const urls: string[] = [];
+            const pcc = new PublisherClient({
+                control_uri: 'https://www.example.com/',
+                user: 'user',
+                pass: 'pass',
+            }, {
+                maxRequestBytes,
+                async fetch(url, init) {
+                    urls.push(String(url));
+                    bodies.push(String(init?.body));
+                    headersList.push(new Headers(init?.headers));
+                    return respond?.(bodies.length) ?? new Response();
+                }
+            });
+            return { pcc, bodies, headersList, urls };
+        };
+
+        it('sends N entries in one request, in order, with channels', async () => {
+            const entries = makeEntries(5);
+            const { pcc, bodies, headersList, urls } = makeRecorder();
+            await pcc.publishItems(entries);
+            assert.strictEqual(bodies.length, 1);
+            assert.strictEqual(urls[0], 'https://www.example.com/publish/');
+            assert.strictEqual(bodies[0], JSON.stringify({ items: entries.map(expectedItem) }));
+            assert.strictEqual(headersList[0].get('Content-Type'), 'application/json');
+            assert.strictEqual(headersList[0].get('Content-Length'), String(textEncoder.encode(bodies[0]).length));
+            assert.ok(headersList[0].get('Authorization')?.startsWith('Basic '));
+        });
+        it('uses the fetch function from the options', async () => {
+            let called = 0;
+            const pcc = new PublisherClient({ control_uri: 'https://www.example.com/' }, {
+                async fetch() {
+                    called++;
+                    return new Response();
+                }
+            });
+            await pcc.publishItems(makeEntries(2));
+            assert.strictEqual(called, 1);
+        });
+        it('does not send a request for an empty list', async () => {
+            const { pcc, bodies } = makeRecorder();
+            await pcc.publishItems([]);
+            assert.strictEqual(bodies.length, 0);
+        });
+        it('fails with PublishException when the status code is outside 200 range', async () => {
+            const { pcc } = makeRecorder(undefined, () => new Response('result', { status: 500 }));
+            await assert.rejects(async () => {
+                await pcc.publishItems(makeEntries(2));
+            }, ex => {
+                assert.ok(ex instanceof PublishException);
+                assert.strictEqual(ex.context.statusCode, 500);
+                return true;
+            });
+        });
+        it('fails with PublishException and status code -1 when fetch throws', async () => {
+            const pcc = new PublisherClient({ control_uri: 'https://www.example.com/' }, {
+                async fetch() {
+                    throw new Error('fail');
+                }
+            });
+            await assert.rejects(async () => {
+                await pcc.publishItems(makeEntries(2));
+            }, ex => {
+                assert.ok(ex instanceof PublishException);
+                assert.strictEqual(ex.message, 'fail');
+                assert.strictEqual(ex.context.statusCode, -1);
+                return true;
+            });
+        });
+        it('splits into more than one request when the body is too large', async () => {
+            const entries = makeEntries(10);
+            const max = bodyBytes(entries.slice(0, 3));
+            const { pcc, bodies } = makeRecorder(max);
+            await pcc.publishItems(entries);
+            assert.ok(bodies.length > 1);
+            const items: unknown[] = [];
+            for (const body of bodies) {
+                assert.ok(textEncoder.encode(body).length <= max);
+                items.push(...JSON.parse(body).items);
+            }
+            assert.deepStrictEqual(items, entries.map(expectedItem));
+        });
+        it('sends a body of exactly the maximum size in one request', async () => {
+            const entries = makeEntries(3);
+            const { pcc, bodies } = makeRecorder(bodyBytes(entries));
+            await pcc.publishItems(entries);
+            assert.strictEqual(bodies.length, 1);
+        });
+        it('splits when the body is one byte over the maximum', async () => {
+            const entries = makeEntries(3);
+            const { pcc, bodies } = makeRecorder(bodyBytes(entries) - 1);
+            await pcc.publishItems(entries);
+            assert.strictEqual(bodies.length, 2);
+            assert.deepStrictEqual(
+                bodies.flatMap((body) => JSON.parse(body).items),
+                entries.map(expectedItem),
+            );
+        });
+        it('counts bytes and not characters', async () => {
+            const entries: PublishEntry[] = [
+                { channel: 'a', item: new Item(new TestFormat('\u3042\u3044\u3046')) },
+                { channel: 'b', item: new Item(new TestFormat('\u3042\u3044\u3046')) },
+            ];
+            const { pcc, bodies } = makeRecorder(bodyBytes(entries));
+            await pcc.publishItems(entries);
+            assert.strictEqual(bodies.length, 1);
+            const second = makeRecorder(bodyBytes(entries) - 1);
+            await second.pcc.publishItems(entries);
+            assert.strictEqual(second.bodies.length, 2);
+        });
+        it('sends an oversize item alone, in its place in the order', async () => {
+            const entries = makeEntries(5);
+            entries[2] = { channel: 'big', item: new Item(new TestFormat('x'.repeat(500))) };
+            const max = bodyBytes([entries[0], entries[1]]);
+            assert.ok(12 + itemBytes(entries[2]) > max);
+            const { pcc, bodies } = makeRecorder(max);
+            await pcc.publishItems(entries);
+            const sent = bodies.map((body) => JSON.parse(body).items.map((i: { channel: string }) => i.channel));
+            assert.deepStrictEqual(sent, [['chan0', 'chan1'], ['big'], ['chan3', 'chan4']]);
+        });
+        it('stops after a failure in the second request', async () => {
+            const entries = makeEntries(6);
+            const max = bodyBytes(entries.slice(0, 2));
+            const { pcc, bodies } = makeRecorder(max, (n) => new Response('no', { status: n === 2 ? 500 : 200 }));
+            await assert.rejects(async () => {
+                await pcc.publishItems(entries);
+            }, ex => ex instanceof PublishException);
+            assert.strictEqual(bodies.length, 2);
+        });
+        it('builds the auth header for each request', async () => {
+            const entries = makeEntries(4);
+            const max = bodyBytes(entries.slice(0, 2));
+            let built = 0;
+            const { pcc, bodies } = makeRecorder(max);
+            const auth = pcc.getAuth()!;
+            const original = auth.buildHeader.bind(auth);
+            auth.buildHeader = async () => {
+                built++;
+                return original();
+            };
+            await pcc.publishItems(entries);
+            assert.strictEqual(built, bodies.length);
+            assert.ok(bodies.length > 1);
+        });
+        it('sends nothing when export throws', async () => {
+            const entries = makeEntries(3);
+            entries[2] = {
+                channel: 'bad',
+                item: {
+                    export() {
+                        throw new Error('export fail');
+                    }
+                } as unknown as IItem,
+            };
+            const { pcc, bodies } = makeRecorder(bodyBytes(entries.slice(0, 1)));
+            await assert.rejects(async () => {
+                await pcc.publishItems(entries);
+            }, /export fail/);
+            assert.strictEqual(bodies.length, 0);
         });
     });
 });
