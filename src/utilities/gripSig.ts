@@ -1,6 +1,6 @@
 import type * as jose from 'jose';
 import { type IGripConfig } from '../engine/IGripConfig.js';
-import { loadKey, JwkKey, PemKey } from './keys.js';
+import { isSymmetricSecret, loadKey, JwkKey, PemKey } from './keys.js';
 import { validateSig } from './jwt.js';
 import { isSymmetricVerifyFallbackKey } from './verifyKeyFallback.js';
 
@@ -17,25 +17,31 @@ export type ValidateGripSigResult = {
 
 // Returns the components that verify the Grip-Sig header for one GRIP configuration,
 // or undefined if the configuration has no verify_iss and no verify key.
-// If control_iss is set, key is a symmetric secret, and verify_key is not set,
-// then key is also used as the verify key. This keeps compatibility with
-// earlier versions of this library. isSymmetricVerifyFallbackKey() decides if key is
-// a symmetric secret. The verify key is the key that loadKey() gives for key.
+// The verify key is the key that loadKey() gives for verify_key.
+// If control_iss is set and verify_key is not set, key can be the verify key:
+// - If isSymmetricVerifyFallbackKey(key) is false, there is no verify key.
+// - If it is true, and loadKey(key) gives a symmetric secret, key is the verify key.
+// - If it is true, and loadKey(key) does not give a symmetric secret, the verify key is
+//   an empty Uint8Array. validateSig() returns false for every token with an empty verify key.
 export function getVerifyComponents(gripConfig: IGripConfig): VerifyComponents | undefined {
     const { control_iss: iss, key: keyValue, verify_iss: verifyIss } = gripConfig;
-    let verifyKeyValue = gripConfig.verify_key;
+    const verifyKeyValue = gripConfig.verify_key;
+    let verifyKey: VerifyComponents['verifyKey'];
 
-    if (iss != null && verifyKeyValue == null && keyValue != null && isSymmetricVerifyFallbackKey(keyValue)) {
-        verifyKeyValue = keyValue;
+    if (verifyKeyValue != null) {
+        verifyKey = loadKey(verifyKeyValue);
+    } else if (iss != null && keyValue != null && isSymmetricVerifyFallbackKey(keyValue)) {
+        const loadedKey = loadKey(keyValue);
+        verifyKey = isSymmetricSecret(loadedKey) ? loadedKey : new Uint8Array(0);
     }
 
-    if (verifyIss == null && verifyKeyValue == null) {
+    if (verifyIss == null && verifyKey == null) {
         return undefined;
     }
 
     return {
         verifyIss,
-        verifyKey: verifyKeyValue != null ? loadKey(verifyKeyValue) : undefined,
+        verifyKey,
     };
 }
 

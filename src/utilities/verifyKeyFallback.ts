@@ -1,4 +1,6 @@
 // Internal helper for getVerifyComponents(). No index module re-exports this module.
+// getVerifyComponents() uses isSymmetricVerifyFallbackKey() to decide if key can be the verify key.
+// It then uses loadKey() to decide if key is a symmetric secret.
 
 import type * as jose from 'jose';
 import { decodeBytesFromBase64String } from './base64.js';
@@ -22,14 +24,15 @@ function getJwkTextKty(text: string): unknown {
     return (jsonObj as JsonWebKey).kty ?? undefined;
 }
 
-// Returns true if the value of 'key' is a symmetric secret, by the rules that decide if
-// 'key' is also the verify key (control_iss is set and verify_key is not set).
+// Returns true if the value of 'key' can be the verify key when control_iss is set
+// and verify_key is not set. If the result is false, there is no verify key.
+// If the result is true, getVerifyComponents() also needs loadKey(key) to give a symmetric secret.
 // These rules do not ignore whitespace:
-// - Text that starts with '-----BEGIN PUBLIC KEY-----' or '-----BEGIN PRIVATE KEY-----' is not a secret.
-// - Text that starts with '{' and is a JWK is a secret only if its kty is 'oct'.
-// - Any other string or Uint8Array is a secret.
-// - A JsonWebKey object is a secret only if its kty is 'oct'.
-// - Any other object is a secret only if its type is 'secret'.
+// - Text that starts with '-----BEGIN PUBLIC KEY-----' or '-----BEGIN PRIVATE KEY-----' cannot be the verify key.
+// - Text that starts with '{' and is a JWK can be the verify key only if its kty is 'oct'.
+// - Any other string or Uint8Array can be the verify key.
+// - A JsonWebKey object can be the verify key only if its kty is 'oct'.
+// - Any other object can be the verify key only if its type is 'secret'.
 // A string that starts with 'base64:' is decoded first. This throws if it is not valid base64.
 export function isSymmetricVerifyFallbackKey(key: string | JsonWebKey | Uint8Array | jose.KeyLike): boolean {
     let value = key;

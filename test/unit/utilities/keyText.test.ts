@@ -1,6 +1,6 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
-import { generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import * as jose from 'jose';
 import {
     evaluateGripSig,
@@ -15,6 +15,8 @@ import {
     Format,
 } from '../../../src/index.js';
 import {
+    SAMPLEKEY_HMAC_JWK,
+    SAMPLEKEY_RSA_PRIVATE_JWK,
     SAMPLEKEY_RSA_PRIVATE_PEM,
     SAMPLEKEY_RSA_PUBLIC_JWK,
     SAMPLEKEY_RSA_PUBLIC_PEM,
@@ -164,11 +166,11 @@ describe('loadKey key text detection', () => {
                 }
             }
         });
-        it('is the verify key, as a PemKey, when it is the key for control_iss', () => {
+        it('gives an empty verify key when it is the key for control_iss', () => {
             for (const c of unsupported()) {
                 for (const [ formName, value ] of keyForms(c.text)) {
                     const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
-                    assert.ok(getVerifyComponents(config)?.verifyKey instanceof PemKey, `${c.name}, ${formName}`);
+                    assert.deepStrictEqual(getVerifyComponents(config)?.verifyKey, new Uint8Array(0), `${c.name}, ${formName}`);
                 }
             }
         });
@@ -213,7 +215,7 @@ describe('loadKey key text detection', () => {
                             ...(verifyIss != null ? { verify_iss: verifyIss } : {}),
                         };
                         const components = getVerifyComponents(config);
-                        assert.ok(components?.verifyKey instanceof PemKey, `${c.name}, ${formName}, verify_iss ${verifyIss}`);
+                        assert.deepStrictEqual(components?.verifyKey, new Uint8Array(0), `${c.name}, ${formName}, verify_iss ${verifyIss}`);
                         const publisher = new Publisher(config);
                         for (const token of tokens) {
                             assert.deepStrictEqual(await publisher.validateGripSig(token), notSigned, `${c.name}, ${formName}, verify_iss ${verifyIss}`);
@@ -240,6 +242,86 @@ describe('loadKey key text detection', () => {
                 const configWithIss = { ...config, verify_iss: 'foo' };
                 assert.deepStrictEqual(getVerifyComponents(configWithIss), { verifyIss: 'foo', verifyKey: undefined }, formName);
                 assert.deepStrictEqual(await new Publisher(configWithIss).validateGripSig('not-a-jwt'), proxiedNotSigned, formName);
+            }
+        });
+    });
+
+    describe('key that is a public or private key text, with control_iss and no verify_key', () => {
+        const notSigned = { isProxied: false, needsSigned: true, isSigned: false };
+        const cases = async () => {
+            const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+            const pkcs1Token = await new jose.SignJWT({ 'claim': 'hello' })
+                .setProtectedHeader({ alg: 'RS256' })
+                .setExpirationTime('1h')
+                .sign(rsa.privateKey);
+            return [
+                { name: 'PKCS#8 PEM with a newline before it', text: `\n${SAMPLEKEY_RSA_PRIVATE_PEM}`, token: rsaToken },
+                { name: 'RSA PRIVATE KEY (PKCS#1) PEM', text: rsa.privateKey.export({ type: 'pkcs1', format: 'pem' }) as string, token: pkcs1Token },
+                { name: 'RSA private JWK text with a space before it', text: ` ${JSON.stringify(SAMPLEKEY_RSA_PRIVATE_JWK)}`, token: rsaToken },
+                { name: 'SPKI PEM with a newline before it', text: `\n${SAMPLEKEY_RSA_PUBLIC_PEM}`, token: rsaToken },
+            ];
+        };
+        it('has an empty verify key, and does not sign any Grip-Sig', async () => {
+            for (const c of await cases()) {
+                const tokens = [ c.token, await signHs256(c.text), await signHs256(c.text.trim()), 'not-a-jwt' ];
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    for (const verifyIss of [ undefined, 'foo' ]) {
+                        const config = {
+                            control_uri: 'https://example.com/',
+                            control_iss: 'foo',
+                            key: value,
+                            ...(verifyIss != null ? { verify_iss: verifyIss } : {}),
+                        };
+                        const label = `${c.name}, ${formName}, verify_iss ${verifyIss}`;
+                        const components = getVerifyComponents(config);
+                        assert.deepStrictEqual(components?.verifyKey, new Uint8Array(0), label);
+                        assert.strictEqual(components?.verifyIss, verifyIss, label);
+                        const publisher = new Publisher(config);
+                        for (const token of tokens) {
+                            assert.deepStrictEqual(await publisher.validateGripSig(token), notSigned, label);
+                        }
+                    }
+                }
+            }
+        });
+        it('verifies an HS256 token signed with a symmetric secret', async () => {
+            const secret = 'my secret';
+            const token = await signHs256(secret);
+            for (const [ formName, value ] of keyForms(secret)) {
+                const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
+                assert.deepStrictEqual(getVerifyComponents(config)?.verifyKey, textEncoder.encode(secret), formName);
+                assert.deepStrictEqual(await new Publisher(config).validateGripSig(token), { isProxied: true, needsSigned: true, isSigned: true }, formName);
+            }
+        });
+        it('has the JwkKey as the verify key for an oct JWK text with whitespace before it', async () => {
+            const text = ` ${JSON.stringify(SAMPLEKEY_HMAC_JWK)}`;
+            const token = await new jose.SignJWT({ 'claim': 'hello' })
+                .setProtectedHeader({ alg: 'HS256' })
+                .setExpirationTime('1h')
+                .sign(jose.base64url.decode(SAMPLEKEY_HMAC_JWK.k as string));
+            for (const [ formName, value ] of keyForms(text)) {
+                const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
+                assert.ok(getVerifyComponents(config)?.verifyKey instanceof JwkKey, formName);
+                assert.deepStrictEqual(await new Publisher(config).validateGripSig(token), { isProxied: true, needsSigned: true, isSigned: true }, formName);
+            }
+        });
+        it('has no verify key for a key that is not a secret and has no whitespace before it', () => {
+            const values: [ string, string | Uint8Array | JsonWebKey | KeyObject ][] = [
+                ...keyForms(`${SAMPLEKEY_RSA_PRIVATE_PEM}\n\n`).map(([ name, value ]) => [ `PKCS#8 PEM with newlines after it, ${name}`, value ] as [ string, string | Uint8Array ]),
+                ...keyForms(JSON.stringify(SAMPLEKEY_RSA_PRIVATE_JWK)).map(([ name, value ]) => [ `private RSA JWK text, ${name}`, value ] as [ string, string | Uint8Array ]),
+                [ 'private RSA JWK object', SAMPLEKEY_RSA_PRIVATE_JWK ],
+                [ 'private RSA KeyObject', createPrivateKey(SAMPLEKEY_RSA_PRIVATE_PEM) ],
+            ];
+            for (const [ name, value ] of values) {
+                const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
+                assert.strictEqual(getVerifyComponents(config), undefined, name);
+                assert.deepStrictEqual(getVerifyComponents({ ...config, verify_iss: 'foo' }), { verifyIss: 'foo', verifyKey: undefined }, name);
+            }
+        });
+        it('has no verify key for a PKCS#8 PEM with no whitespace', () => {
+            for (const [ formName, value ] of keyForms(SAMPLEKEY_RSA_PRIVATE_PEM)) {
+                const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
+                assert.strictEqual(getVerifyComponents(config), undefined, formName);
             }
         });
     });
