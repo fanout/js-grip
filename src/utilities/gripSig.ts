@@ -22,7 +22,7 @@ export type ValidateGripSigResult = {
 // - If isSymmetricVerifyFallbackKey(key) is false, there is no verify key.
 // - If it is true, and loadKey(key) gives a symmetric secret, key is the verify key.
 // - If it is true, and loadKey(key) does not give a symmetric secret, the verify key is
-//   an empty Uint8Array. No Grip-Sig is signed for an empty verify key.
+//   an empty Uint8Array. validateSig() returns false for every token with an empty verify key.
 export function getVerifyComponents(gripConfig: IGripConfig): VerifyComponents | undefined {
     const { control_iss: iss, key: keyValue, verify_iss: verifyIss } = gripConfig;
     const verifyKeyValue = gripConfig.verify_key;

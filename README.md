@@ -155,7 +155,7 @@ encodes keys in PEM or JWK formats. See [More on Keys](#more-on-keys).
 > `key` can also be the verify key:
 > - If `key` is a symmetric secret, `key` is the `verify_key` value.
 > - If `key` is PEM text that starts with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, there is no verify key.
-> - If `key` is any other public or private key, the verify key is empty, and no `Grip-Sig` is signed.
+> - If `key` is any other public or private key, the verify key is empty. No `Grip-Sig` is accepted as signed: `needsSigned` is `true` and `isSigned` is `false`.
 
 #### Fastly Fanout as a GRIP proxy
 
@@ -293,7 +293,7 @@ and `isProxied` will be `true` if `Grip-Sig` is present, and `false` if it is no
 > `key` can also be the verify key:
 > - If `key` is a symmetric secret, `key` is the `verify_key` value.
 > - If `key` is PEM text that starts with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, there is no verify key.
-> - If `key` is any other public or private key, the verify key is empty, and no `Grip-Sig` is signed.
+> - If `key` is any other public or private key, the verify key is empty. No `Grip-Sig` is accepted as signed: `needsSigned` is `true` and `isSigned` is `false`.
 
 ### Subscribing
 
@@ -791,7 +791,7 @@ It cannot verify or sign tokens. Other text is a secret, with no change to its w
 > `key` can also be the verify key:
 > - If `key` is a symmetric secret, `key` is the `verify_key` value.
 > - If `key` is PEM text that starts with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, there is no verify key.
-> - If `key` is any other public or private key, the verify key is empty, and no `Grip-Sig` is signed.
+> - If `key` is any other public or private key, the verify key is empty. No `Grip-Sig` is accepted as signed: `needsSigned` is `true` and `isSigned` is `false`.
 
 ### Detailed Breaking Changes
 
