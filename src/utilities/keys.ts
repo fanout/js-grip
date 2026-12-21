@@ -75,7 +75,8 @@ export class JwkKey {
   }
 
   // For an 'oct' JWK, returns the bytes of the secret. The 'k' value can be base64url
-  // or base64, with or without padding. Otherwise, imports the key
+  // or base64, with or without '=' padding at the end. Any other character in 'k',
+  // for example whitespace, throws a TypeError. Otherwise, imports the key
   // as a CryptoKey for the JWS alg. A key with a 'd' field gets the 'sign' usage,
   // and a key with no 'd' field gets the 'verify' usage.
   // If alg is given, it is used, and the alg field of the JWK is ignored.
@@ -99,6 +100,9 @@ export class JwkKey {
       }
       if (typeof jwk.k !== 'string' || jwk.k === '') {
         throw new TypeError('JWK has no "k" value');
+      }
+      if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(jwk.k)) {
+        throw new TypeError('JWK "k" value is not base64 or base64url');
       }
       return decodeBytesFromBase64String(jwk.k);
     }

@@ -2,7 +2,7 @@ import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
 import * as jose from 'jose';
 import { createPrivateKey, createPublicKey, createSecretKey } from 'node:crypto';
-import { JwkKey, PemKey, validateSig } from '../../../src/index.js';
+import { HttpStreamFormat, Item, JwkKey, PemKey, PublishError, PublisherClient, validateSig } from '../../../src/index.js';
 import {
     SAMPLEKEY_EC_PUBLIC_JWK,
     SAMPLEKEY_EC_PUBLIC_PEM,
@@ -434,6 +434,64 @@ describe('utilities/jwt #validateSig with forms of an oct JWK k value', () => {
     }
     it('does not verify with an empty k', async () => {
         assert.strictEqual(await validateSig(token, new JwkKey({ kty: 'oct', k: '' })), false);
+    });
+    // 'Z3JpcC1rZXk' is the base64url text of 'grip-key'.
+    const invalidForms = {
+        'a space': 'Z3Jp cC1rZXk',
+        'a newline': 'Z3Jp\ncC1rZXk',
+        'a tab': 'Z3Jp\tcC1rZXk',
+        'a space at the end': 'Z3JpcC1rZXk ',
+        'a period': 'Z3Jp.cC1rZXk',
+        '= in the middle': 'Z3Jp=cC1rZXk',
+        'three = at the end': 'Z3JpcC1rZXk===',
+        'a character that is not ASCII': 'Z3JpcC1rZXk\u00e9',
+    };
+    for (const [ name, k ] of Object.entries(invalidForms)) {
+        it(`throws a TypeError for k with ${name}, and does not verify`, async () => {
+            const keyToken = await new jose.SignJWT({ 'claim': 'hello' })
+                .setProtectedHeader({ alg: 'HS256' })
+                .setExpirationTime('1h')
+                .sign(textEncoder.encode('grip-key'));
+            await assert.rejects(new JwkKey({ kty: 'oct', k }).getSecretOrKeyLike('HS256'), {
+                name: 'TypeError',
+                message: 'JWK "k" value is not base64 or base64url',
+            });
+            assert.strictEqual(await validateSig(keyToken, new JwkKey({ kty: 'oct', k })), false);
+            assert.strictEqual(await validateSig(keyToken, JSON.stringify({ kty: 'oct', k })), false);
+        });
+    }
+    it('makes publish reject with a PublishError for k with a space, and does not call fetch', async () => {
+        let fetchCalled = false;
+        const client = new PublisherClient({
+            control_uri: 'https://example.com/',
+            control_iss: 'foo',
+            key: { kty: 'oct', k: 'Z3Jp cC1rZXk' },
+        }, {
+            async fetch() {
+                fetchCalled = true;
+                return new Response();
+            },
+        });
+        await assert.rejects(client.publish('chan', new Item(new HttpStreamFormat('x'))), (err) => {
+            assert.ok(err instanceof PublishError);
+            assert.strictEqual(err.message, 'Could not build the Authorization header: JWK "k" value is not base64 or base64url');
+            assert.strictEqual(err.context.statusCode, -1);
+            return true;
+        });
+        assert.strictEqual(fetchCalled, false);
+    });
+    it('gives the same bytes for k in base64 and base64url, with and without padding', async () => {
+        // 'grip-key!!' gives '==' padding in base64.
+        const bytes = textEncoder.encode('grip-key!!');
+        const values = [
+            Buffer.from(bytes).toString('base64'),
+            Buffer.from(bytes).toString('base64').replace(/=+$/, ''),
+            Buffer.from(bytes).toString('base64url'),
+            Buffer.from(bytes).toString('base64url') + '==',
+        ];
+        for (const k of values) {
+            assert.deepStrictEqual(await new JwkKey({ kty: 'oct', k }).getSecretOrKeyLike('HS256'), bytes, k);
+        }
     });
     it('does not verify a token whose signature is in base64 with padding', async () => {
         const [ header, payload, signature ] = token.split('.');
