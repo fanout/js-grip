@@ -15,6 +15,7 @@ import {
     Format,
 } from '../../../src/index.js';
 import {
+    SAMPLEKEY_HMAC_JWK,
     SAMPLEKEY_RSA_PRIVATE_JWK,
     SAMPLEKEY_RSA_PRIVATE_PEM,
     SAMPLEKEY_RSA_PUBLIC_JWK,
@@ -289,6 +290,18 @@ describe('loadKey key text detection', () => {
             for (const [ formName, value ] of keyForms(secret)) {
                 const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
                 assert.deepStrictEqual(getVerifyComponents(config)?.verifyKey, textEncoder.encode(secret), formName);
+                assert.deepStrictEqual(await new Publisher(config).validateGripSig(token), { isProxied: true, needsSigned: true, isSigned: true }, formName);
+            }
+        });
+        it('has the JwkKey as the verify key for an oct JWK text with whitespace before it', async () => {
+            const text = ` ${JSON.stringify(SAMPLEKEY_HMAC_JWK)}`;
+            const token = await new jose.SignJWT({ 'claim': 'hello' })
+                .setProtectedHeader({ alg: 'HS256' })
+                .setExpirationTime('1h')
+                .sign(jose.base64url.decode(SAMPLEKEY_HMAC_JWK.k as string));
+            for (const [ formName, value ] of keyForms(text)) {
+                const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
+                assert.ok(getVerifyComponents(config)?.verifyKey instanceof JwkKey, formName);
                 assert.deepStrictEqual(await new Publisher(config).validateGripSig(token), { isProxied: true, needsSigned: true, isSigned: true }, formName);
             }
         });
