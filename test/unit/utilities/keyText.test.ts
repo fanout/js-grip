@@ -5,6 +5,7 @@ import * as jose from 'jose';
 import {
     evaluateGripSig,
     getVerifyComponents,
+    isSymmetricSecret,
     JwkKey,
     loadKey,
     PemKey,
@@ -345,12 +346,128 @@ describe('loadKey key text detection', () => {
                 assert.strictEqual(await validateSig(token, value), true, formName);
             }
         });
-        it('keeps a secret that is JSON text but not a JWK', async () => {
-            const secret = ' {"a":1}';
+        it('keeps a secret that starts with { and is not JSON', async () => {
+            const secret = ' {not json';
             const token = await signHs256(secret);
             for (const [ formName, value ] of keyForms(secret)) {
                 assert.deepStrictEqual(loadKey(value), textEncoder.encode(secret), formName);
                 assert.strictEqual(await validateSig(token, value), true, formName);
+            }
+        });
+        it('keeps a secret that is not a JSON object', async () => {
+            const secrets = [ '{not json', '[1,2]', ' [1,2] ', 'null', '"text"', '42', '{"a":1' ];
+            for (const secret of secrets) {
+                const token = await signHs256(secret);
+                for (const [ formName, value ] of keyForms(secret)) {
+                    assert.deepStrictEqual(loadKey(value), textEncoder.encode(secret), `${secret}, ${formName}`);
+                    assert.strictEqual(await validateSig(token, value), true, `${secret}, ${formName}`);
+                }
+            }
+        });
+    });
+
+    describe('key text that is a JSON object with no kty', () => {
+        const notSigned = { isProxied: false, needsSigned: true, isSigned: false };
+        const cases = () => {
+            const jwks = JSON.stringify({ keys: [ SAMPLEKEY_RSA_PUBLIC_JWK ] });
+            const { kty, ...noKty } = SAMPLEKEY_RSA_PUBLIC_JWK;
+            return [
+                { name: 'JWK Set', text: jwks },
+                { name: 'JWK with kyt in place of kty', text: JSON.stringify({ kyt: kty, ...noKty }) },
+                { name: 'empty object', text: '{}' },
+                { name: 'object with a space before it', text: ' {"a":1}' },
+                { name: 'JWK Set with whitespace before and after it', text: `\n  ${jwks}\t\n` },
+            ];
+        };
+        it('loads each form as a JwkKey that is not a Uint8Array', async () => {
+            for (const c of cases()) {
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    const loaded = loadKey(value);
+                    assert.ok(loaded instanceof JwkKey, `${c.name}, ${formName}`);
+                    assert.ok(!(loaded instanceof Uint8Array), `${c.name}, ${formName}`);
+                    assert.strictEqual(isSymmetricSecret(loaded), false, `${c.name}, ${formName}`);
+                    await assert.rejects((loaded as JwkKey).getSecretOrKeyLike('HS256'), { message: 'JWK type not supported.' }, `${c.name}, ${formName}`);
+                }
+            }
+        });
+        it('does not verify an HS256 token signed with the key text as the secret', async () => {
+            for (const c of cases()) {
+                const tokens = [ await signHs256(c.text), await signHs256(c.text.trim()) ];
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    for (const token of tokens) {
+                        assert.strictEqual(await validateSig(token, value), false, `${c.name}, ${formName}`);
+                        assert.strictEqual(await validateSig(token, loadKey(value)), false, `${c.name}, ${formName}, loaded`);
+                    }
+                }
+            }
+        });
+        it('does not verify an RS256 token', async () => {
+            for (const c of cases()) {
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    assert.strictEqual(await validateSig(rsaToken, value), false, `${c.name}, ${formName}`);
+                }
+            }
+        });
+        it('needs a signature when it is the verify_key', async () => {
+            for (const c of cases()) {
+                const tokens = [ 'not-a-jwt', rsaToken, await signHs256(c.text), await signHs256(c.text.trim()) ];
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    const config = { control_uri: 'https://example.com/', verify_key: value };
+                    assert.doesNotThrow(() => getVerifyComponents(config), `${c.name}, ${formName}`);
+                    assert.doesNotThrow(() => new PublisherClient(config), `${c.name}, ${formName}`);
+                    const publisher = new Publisher(config);
+                    for (const token of tokens) {
+                        assert.deepStrictEqual(await publisher.validateGripSig(token), notSigned, `${c.name}, ${formName}`);
+                    }
+                }
+            }
+        });
+        it('has an empty verify key and needs a signature when it is the key for control_iss', async () => {
+            for (const c of cases()) {
+                const tokens = [ 'not-a-jwt', rsaToken, await signHs256(c.text), await signHs256(c.text.trim()) ];
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    for (const verifyIss of [ undefined, 'foo' ]) {
+                        const config = {
+                            control_uri: 'https://example.com/',
+                            control_iss: 'foo',
+                            key: value,
+                            ...(verifyIss != null ? { verify_iss: verifyIss } : {}),
+                        };
+                        const label = `${c.name}, ${formName}, verify_iss ${verifyIss}`;
+                        const components = getVerifyComponents(config);
+                        assert.deepStrictEqual(components?.verifyKey, new Uint8Array(0), label);
+                        assert.doesNotThrow(() => new PublisherClient(config), label);
+                        const publisher = new Publisher(config);
+                        for (const token of tokens) {
+                            assert.deepStrictEqual(await publisher.validateGripSig(token), notSigned, label);
+                            assert.deepStrictEqual(await evaluateGripSig(token, [ components ]), notSigned, label);
+                        }
+                    }
+                }
+            }
+        });
+        it('makes publish reject when it is the key for control_iss, and does not call fetch', async () => {
+            for (const c of cases()) {
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    for (const verifyIss of [ undefined, 'foo' ]) {
+                        let fetchCalled = false;
+                        const client = new PublisherClient({
+                            control_uri: 'https://example.com/',
+                            control_iss: 'foo',
+                            key: value,
+                            ...(verifyIss != null ? { verify_iss: verifyIss } : {}),
+                        }, {
+                            async fetch() {
+                                fetchCalled = true;
+                                return new Response();
+                            },
+                        });
+                        await assert.rejects(client.publish('chan', new Item(new TestFormat())), {
+                            message: 'JWK type not supported.',
+                        }, `${c.name}, ${formName}, verify_iss ${verifyIss}`);
+                        assert.strictEqual(fetchCalled, false, `${c.name}, ${formName}, verify_iss ${verifyIss}`);
+                    }
+                }
             }
         });
     });
