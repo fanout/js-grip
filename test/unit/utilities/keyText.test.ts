@@ -10,6 +10,7 @@ import {
     loadKey,
     PemKey,
     Publisher,
+    PublishError,
     PublisherClient,
     validateSig,
     Item,
@@ -184,10 +185,27 @@ describe('loadKey key text detection', () => {
                     return new Response();
                 },
             });
-            await assert.rejects(client.publish('chan', new Item(new TestFormat())), {
-                message: 'PEM type not supported.',
+            await assert.rejects(client.publish('chan', new Item(new TestFormat())), (err) => {
+                assert.ok(err instanceof PublishError);
+                assert.strictEqual(err.message, 'Could not build the Authorization header: PEM type not supported.');
+                assert.strictEqual(err.context.statusCode, -1);
+                return true;
             });
             assert.strictEqual(fetchCalled, false);
+        });
+        it('makes PemKey.getKeyLike() throw PEM type not supported', async () => {
+            for (const c of unsupported()) {
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    const loaded = loadKey(value);
+                    assert.ok(loaded instanceof PemKey, `${c.name}, ${formName}`);
+                    for (const alg of [ 'RS256', 'ES256' ]) {
+                        await assert.rejects(loaded.getKeyLike(alg), {
+                            name: 'Error',
+                            message: 'PEM type not supported.',
+                        }, `${c.name}, ${formName}, ${alg}`);
+                    }
+                }
+            }
         });
     });
 

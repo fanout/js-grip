@@ -27,8 +27,13 @@ export class PemKey {
 
   // Imports the key as a CryptoKey for the JWS alg.
   // A public key (SPKI) gets the 'verify' usage. A private key (PKCS#8) gets the 'sign' usage.
+  // Throws Error('PEM type not supported.') if the key text is not a SPKI 'PUBLIC KEY'
+  // or a PKCS#8 'PRIVATE KEY' PEM.
   // Throws if the alg is not an asymmetric JWS alg, or if the key does not match the alg.
   async getKeyLike(alg: string): Promise<CryptoKey> {
+    if (!isPem(this.keyString)) {
+      throw new Error('PEM type not supported.');
+    }
     if (!isJwsAlg(alg) || alg.startsWith('HS')) {
       throw new TypeError(`alg ${alg} cannot be used with a PEM key`);
     }
