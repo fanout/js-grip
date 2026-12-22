@@ -16,7 +16,7 @@ Each example can be run locally by running it alongside an instance of
 
 To run the examples locally, you'll need:
 
-* Node.js 22 or newer
+* Node.js 22.19 or newer (Wrangler 4 needs it)
 * Wrangler (Cloudflare Workers CLI) - [installation instructions](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
