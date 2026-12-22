@@ -1,3 +1,4 @@
+/// <reference types="node" preserve="true" />
 import { type IncomingMessage, type IncomingHttpHeaders } from 'node:http';
 import {
   getWebSocketContextImpl,
