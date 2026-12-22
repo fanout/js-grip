@@ -1,7 +1,7 @@
 # Examples for Next.js
 
 The examples in this directory illustrate the use of GRIP using
-a [Next.js](https://nextjs.org) application as the backend.
+a [Next.js](https://nextjs.org) 16 application as the backend. They use the App Router and React 19.
 
 * [`http-stream/`](./http-stream) - HTTP streaming using GRIP.
 * [`websocket/`](./websocket) - WebSocket-over-HTTP using GRIP.
@@ -16,7 +16,7 @@ Each example can be run locally by running it alongside an instance of
 
 To run the examples locally, you'll need:
 
-* Node.js (v22 or newer)
+* Node.js (v22 or newer). Next.js 16 needs Node.js 20.9 or newer, and `@fanoutio/grip` needs Node.js 22 or newer.
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
 > NOTE: Instead of local Pushpin, you can also run the examples using Fastly Fanout for the GRIP proxy.
@@ -27,8 +27,11 @@ See [Running the examples on Fastly Fanout](#running-the-examples-with-fastly-fa
    Pushpin configuration):
 
 ```
-* 127.0.0.1:3000
+* 127.0.0.1:3000,over_http
 ```
+
+The `over_http` option makes Pushpin send WebSocket connections to the application as
+WebSocket-over-HTTP requests. The `websocket` example needs it. The `http-stream` example does not use it.
 
 2. Start Pushpin.
 
@@ -51,11 +54,15 @@ npm install
 4. Start the example:
 
 ```
-npm run start
+npm run dev
 ```
 
-This will invoke [`next dev`](https://nextjs.org/docs/getting-started/installation#run-the-development-server)
+This will invoke [`next dev`](https://nextjs.org/docs/app/api-reference/cli/next#next-dev-options)
 to start the local server to run the example application.
+
+To run the production build, use `npm run build` and then `npm run start`.
+The environment variables for GRIP (see below) are read when the server
+starts, not when you build, so you can set them in the environment of `npm run start`.
 
 5. Go on to follow the steps under each example's `README` file.
 
@@ -70,7 +77,7 @@ Each example has the same general structure in an `src/` directory that contains
 
 ### API Routes
 
-Following the format of [Route Handlers](https://nextjs.org/docs/app/building-your-application/routing/route-handlers)
+Following the format of [Route Handlers](https://nextjs.org/docs/app/api-reference/file-conventions/route)
 in Next.js applications, these examples declare files in the `app/api/` directory.
 
 ### Configuration of GRIP
@@ -87,7 +94,7 @@ let gripConfig: string | IGripConfig = 'http://127.0.0.1:5561/';
 ```
 
 It may be overridden using a `GRIP_URL`, which in the Next.js backend application is set as
-an [environment variable](https://nextjs.org/docs/app/building-your-application/configuring/environment-variables).
+an [environment variable](https://nextjs.org/docs/app/guides/environment-variables).
 Additionally, in the example, the utility function `parseGripUri` is used to merge in the `GRIP_VERIFY_KEY`
 if it's required by the proxy.
 
@@ -222,7 +229,7 @@ Vercel's platform.
 
 You'll want to deploy and keep in mind the following:
 
-* You need to set up [environment variables](https://nextjs.org/docs/app/building-your-application/configuring/environment-variables) for your
+* You need to set up [environment variables](https://nextjs.org/docs/app/guides/environment-variables) for your
   Vercel application to set up the environment variables needed to configure the
   `Publisher`.
 
@@ -232,11 +239,10 @@ You'll want to deploy and keep in mind the following:
         * `FANOUT_SERVICE_ID` - Set this to your Fastly service ID.
         * `FANOUT_API_TOKEN` - Set this to your Fastly API token.
     2. Using `GRIP_URL`:
-        * `GRIP_URL` - Set this to `'https://api.fastly.com/service/<SERVICE_ID>?key=<FASTLY_API_TOKEN>&verify-iss=fastly:<SERVICE_ID>'`.
+        * `GRIP_URL` - Set this to `https://api.fastly.com/service/<SERVICE_ID>?key=<FASTLY_API_TOKEN>&verify-iss=fastly:<SERVICE_ID>`.
             * Replace both instances of `<SERVICE_ID>` in the URL with your Fastly service ID.
             * Replace `<FASTLY_API_TOKEN>` in the URL with your Fastly API token.
-            * Don't forget to put single quotes around the whole thing, so that Glitch can treat the colon and ampersand literally.
-        * `GRIP_VERIFY_KEY` - Set this to the value `{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"CKo5A1ebyFcnmVV8SE5On-8G81JyBjSvcrx4VLetWCg\",\"y\":\"7gwJqaU6N8TP88--twjkwoB36f-pT3QsmI46nPhjO7M\"}`
+        * `GRIP_VERIFY_KEY` - Set this to the value `{"kty":"EC","crv":"P-256","x":"CKo5A1ebyFcnmVV8SE5On-8G81JyBjSvcrx4VLetWCg","y":"7gwJqaU6N8TP88--twjkwoB36f-pT3QsmI46nPhjO7M"}`
 
 * You'll need to note the Public domain name of your Vercel application. Public domain names given by Vercel may
   look something like this: `<name>.vercel.app`.

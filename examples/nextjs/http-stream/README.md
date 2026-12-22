@@ -48,7 +48,7 @@ directory](../README.md#description-of-common-code-between-the-examples).
 
 The example exposes two API Routes (Resource Routes):
 
-1. A `GET` request at `/api/stream` (File: `src/app/api/stream/reoute.ts`)
+1. A `GET` request at `/api/stream` (File: `src/app/api/stream/route.ts`)
 
 This endpoint is intended to be called through your configured GRIP proxy.
 

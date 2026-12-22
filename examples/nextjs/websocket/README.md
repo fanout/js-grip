@@ -74,7 +74,7 @@ if (gripStatus.isProxied && isWsOverHttp(req)) {
 
 The example exposes two API Routes (Resource Routes):
 
-1. A `POST` request at `/api/websocket` (File: `app/api/websocket/route.ts`)
+1. A `POST` request at `/api/websocket` (File: `src/app/api/websocket/route.ts`)
 
 WebSocket-over-HTTP always uses the `POST` method to represent WebSocket messages
 converted to HTTP requests.
@@ -114,7 +114,7 @@ If successful, then the handler goes on to process the incoming WebSocket messag
 The WebSocket context includes a buffer of queued-up incoming WebSocket messages
 as well as a buffer to queue outgoing WebSocket messages.
 
-First, the context is checked for the presence of an `OPEH` message (`wsContext.isOpening()`).
+First, the context is checked for the presence of an `OPEN` message (`wsContext.isOpening()`).
 If so, then the WebSocket is accepted (`wsContext.accept()` queues up an outgoing `OPEN` message).
 It also subscribes the WebSocket to the `test` channel.
 
@@ -184,7 +184,7 @@ the connection between your backend and the GRIP proxy ends, with the GRIP proxy
 WebSocket connection with the client. Additional client-side messages over the same WebSocket
 will arrive at the same endpoint.
 
-2. A `POST` request at `/api/broadcast` (File: `app/api/broadcast/route.ts`)
+2. A `POST` request at `/api/broadcast` (File: `src/app/api/broadcast/route.ts`)
 
 It's also possible to send messages to an entire channel.
 
