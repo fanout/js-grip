@@ -1,7 +1,7 @@
-# HTTP Streaming Example for Remix
+# HTTP Streaming Example for React Router
 
 This example illustrates the use of GRIP to stream HTTP responses
-using a Remix application as the backend.
+using a React Router application as the backend.
 
 ## Running the example
 
@@ -50,6 +50,8 @@ The example exposes two API Routes (Resource Routes):
 
 1. A `GET` request at `/api/stream` (File: `app/routes/api.stream.ts`)
 
+The `loader` function of this route handles the request.
+
 This endpoint is intended to be called through your configured GRIP proxy.
 
 The handler calls `publisher.validateGripSig` to validate this header, storing the result in
@@ -95,6 +97,11 @@ your backend and the GRIP proxy ends here. After this point, the GRIP proxy hold
 connection open with the client.
 
 2. A `POST` request at `/api/publish` (File: `app/routes/api.publish.ts`)
+
+The `action` function of this route handles the request.
+React Router calls the `action` of a route for `POST`, `PUT`, `PATCH` and `DELETE` requests.
+For a `GET` request, it calls the `loader`. This route has no `loader`, so React Router
+returns an error for a `GET` request.
 
 This handler starts by checking to make sure the method is in fact `POST` and that
 the content type header specifies that the body is of type `text/plain`. Afterward,

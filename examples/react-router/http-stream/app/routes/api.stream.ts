@@ -1,11 +1,10 @@
 // noinspection DuplicatedCode
 
-import { LoaderFunctionArgs } from '@remix-run/node';
 import { GripInstruct } from '@fanoutio/grip';
-import publisher from '~/utils/publisher';
+import publisher from '~/utils/publisher.server';
+import type { Route } from './+types/api.stream';
 
-export async function loader({ request }: LoaderFunctionArgs) {
-
+export async function loader({ request }: Route.LoaderArgs) {
     // Find whether we are behind GRIP
     const gripStatus = await publisher.validateGripSig(request.headers.get('grip-sig'));
 
@@ -26,7 +25,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const gripInstruct = new GripInstruct('test');
     gripInstruct.setHoldStream();
 
-    // Write the response
+    // Return the response
     // Include the GRIP instructions in the response headers
     return new Response(
         '[stream open]\n',

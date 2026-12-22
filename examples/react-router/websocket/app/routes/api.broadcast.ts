@@ -1,14 +1,19 @@
 // noinspection DuplicatedCode
 
-import { ActionFunctionArgs } from '@remix-run/node';
-import publisher from '~/utils/publisher';
+import { WebSocketMessageFormat } from '@fanoutio/grip';
+import publisher from '~/utils/publisher.server';
+import type { Route } from './+types/api.broadcast';
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
     if (request.method !== 'POST') {
         return new Response(
-            'Method not allowed',
+            'Method not allowed\n',
             {
                 status: 405,
+                headers: {
+                    'Allow': 'POST',
+                    'Content-Type': 'text/plain',
+                },
             },
         );
     }
@@ -28,8 +33,8 @@ export async function action({ request }: ActionFunctionArgs) {
     // Read the body
     const body = await request.text();
 
-    // Publish the body to GRIP clients that listen to http-stream format
-    await publisher.publishHttpStream('test', body + '\n');
+    // Publish the body to GRIP clients that listen to ws-over-http format
+    await publisher.publishFormats('test', new WebSocketMessageFormat(body));
 
     // Return a success response
     return new Response(

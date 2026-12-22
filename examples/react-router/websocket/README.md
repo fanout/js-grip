@@ -1,7 +1,7 @@
-# WebSocket-over-HTTP Example for Remix
+# WebSocket-over-HTTP Example for React Router
 
 This example illustrates the use of GRIP to handle WebSockets
-using a Remix application as the backend.
+using a React Router application as the backend.
 
 For more information about WebSocket-over-HTTP, refer to
 [this page](https://pushpin.org/docs/protocols/websocket-over-http/).
@@ -67,8 +67,8 @@ this example obtains the WebSocket Context. To do this, it uses the
 
 ```typescript
 let wsContext = null;
-if (gripStatus.isProxied && isWsOverHttp(req)) {
-    wsContext = await getWebSocketContextFromReq(req);
+if (gripStatus.isProxied && isWsOverHttp(request)) {
+    wsContext = await getWebSocketContextFromReq(request);
 }
 ```
 
@@ -80,6 +80,11 @@ WebSocket-over-HTTP always uses the `POST` method to represent WebSocket message
 converted to HTTP requests.
 
 This endpoint is intended to be called through your configured GRIP proxy.
+
+The `action` function of this route handles the request.
+React Router calls the `action` of a route for `POST`, `PUT`, `PATCH` and `DELETE` requests.
+For a `GET` request, it calls the `loader`. This route has no `loader`, so React Router
+returns an error for a `GET` request.
 
 This handler starts by checking to make sure the method is in fact `POST`.
 
@@ -122,7 +127,7 @@ If successful, then the handler goes on to process the incoming WebSocket messag
 The WebSocket context includes a buffer of queued-up incoming WebSocket messages
 as well as a buffer to queue outgoing WebSocket messages.
 
-First, the context is checked for the presence of an `OPEH` message (`wsContext.isOpening()`).
+First, the context is checked for the presence of an `OPEN` message (`wsContext.isOpening()`).
 If so, then the WebSocket is accepted (`wsContext.accept()` queues up an outgoing `OPEN` message).
 It also subscribes the WebSocket to the `test` channel.
 
@@ -196,6 +201,8 @@ will arrive at the same endpoint.
 
 It's also possible to send messages to an entire channel.
 
+The `action` function of this route handles the request.
+
 This handler starts by checking to make sure the method is in fact `POST` and that
 the content type header specifies that the body is of type `text/plain`. Afterward,
 the handler reads the request body into a string.
@@ -211,7 +218,7 @@ const body = await request.text();
 ```
 
 Next, the handler proceeds to package the message in a `WebSocketMessageFormat` object
-and then sending them to a call to `publisher.publish` to the `test` channel. Any
+and then sends it with a call to `publisher.publishFormats` to the `test` channel. Any
 listener on this channel, such as those that have opened a WebSocket through the
 endpoint described above, will receive the message.
 

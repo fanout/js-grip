@@ -1,15 +1,19 @@
 // noinspection DuplicatedCode
 
-import { ActionFunctionArgs } from '@remix-run/node';
 import { getWebSocketContextFromReq, isWsOverHttp, encodeWebSocketEvents } from '@fanoutio/grip';
-import publisher from '~/utils/publisher';
+import publisher from '~/utils/publisher.server';
+import type { Route } from './+types/api.websocket';
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
     if (request.method !== 'POST') {
         return new Response(
-            'Method not allowed',
+            'Method not allowed\n',
             {
                 status: 405,
+                headers: {
+                    'Allow': 'POST',
+                    'Content-Type': 'text/plain',
+                },
             },
         );
     }
