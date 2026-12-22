@@ -27,8 +27,11 @@ See [Running the examples on Fastly Fanout](#running-the-examples-with-fastly-fa
    Pushpin configuration):
 
 ```
-* 127.0.0.1:3000
+* 127.0.0.1:3000,over_http
 ```
+
+The `over_http` option makes Pushpin send WebSocket connections to the application as
+WebSocket-over-HTTP requests. The `websocket` example needs it. The `http-stream` example does not use it.
 
 2. Start Pushpin.
 
@@ -179,8 +182,8 @@ The [Fastly Fanout Forwarding Starter Kit (JavaScript)](https://github.com/fastl
 can be used for this purpose. In many cases it can be used as is,
 or as a starting point for further customization.
 
-One simple way to do this is to host the example backend in a free
-[Glitch](https://glitch.com) account, and then set up a Fastly service with a
+To do this, host the example backend on any publicly accessible Node.js server, and then
+set up a Fastly service with a
 [free trial of Fanout](https://www.fastly.com/documentation/guides/concepts/real-time-messaging/fanout/#enable-fanout).
 
 ### Setting up Fastly and the Fanout Forwarding starter kit
@@ -231,21 +234,13 @@ fastly compute publish --status-check-off
 
 ### Setting up the example (backend) code
 
-The steps below are for Glitch, but you may run the example code on any publicly accessible Node.js server.
+The steps below work for any publicly accessible Node.js server that runs Node.js 22 or newer.
 
-> NOTE: This platform installs the dependencies itself, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). To deploy, use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
+> NOTE: The copy of the example on the server is outside this repository, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). It must use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
 
-1. If you don't already have a Glitch account, [sign up for a free account](https://glitch.com/signin).
+1. Copy the files of the example to your server, and install the dependencies with `npm install`.
 
-2. Navigate to `glitch.new/blank`. This will start a new project with a blank template.
-   * Your project will be created with a project ID, which will look like several random words strung
-      together with hyphens.
-   * Keep a note of your public URL, which is `<random-words>.glitch.me`.
-
-3. Remove any existing files in the project, and copy the files from the example into it.
-
-4. Modify the `.env` file in your project to set up the environment variables needed to configure the
-    `Publisher`.
+2. Set the environment variables that configure the `Publisher`.
 
    You may either provide `FANOUT_SERVICE_ID` and `FANOUT_API_TOKEN`, or `GRIP_URL` and `GRIP_VERIFY_KEY`.
 
@@ -253,16 +248,16 @@ The steps below are for Glitch, but you may run the example code on any publicly
       * `FANOUT_SERVICE_ID` - Set this to your Fastly service ID.
       * `FANOUT_API_TOKEN` - Set this to your Fastly API token.
    2. Using `GRIP_URL`:
-      * `GRIP_URL` - Set this to `'https://api.fastly.com/service/<SERVICE_ID>?key=<FASTLY_API_TOKEN>&verify-iss=fastly:<SERVICE_ID>'`.
+      * `GRIP_URL` - Set this to `https://api.fastly.com/service/<SERVICE_ID>?key=<FASTLY_API_TOKEN>&verify-iss=fastly:<SERVICE_ID>`.
         * Replace both instances of `<SERVICE_ID>` in the URL with your Fastly service ID.
         * Replace `<FASTLY_API_TOKEN>` in the URL with your Fastly API token.
-        * Don't forget to put single quotes around the whole thing, so that Glitch can treat the colon and ampersand literally.
-      * `GRIP_VERIFY_KEY` - Set this to the value `{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"CKo5A1ebyFcnmVV8SE5On-8G81JyBjSvcrx4VLetWCg\",\"y\":\"7gwJqaU6N8TP88--twjkwoB36f-pT3QsmI46nPhjO7M\"}`
+      * `GRIP_VERIFY_KEY` - Set this to the value `{"kty":"EC","crv":"P-256","x":"CKo5A1ebyFcnmVV8SE5On-8G81JyBjSvcrx4VLetWCg","y":"7gwJqaU6N8TP88--twjkwoB36f-pT3QsmI46nPhjO7M"}`
 
-You're free to use any other platform as well so long as it runs Node.js 22 or newer. If you do this, make sure that:
-  * Make sure that your application has a public URL that is available over `https`.
-  * You have set the environment variables as listed above.
-  * You start the application with `npm run start`.
+   If you set the variables in a shell, put single quotes around each value, so that the shell treats the colon, the ampersand and the double quotes literally.
+
+3. Start the application with `npm start`.
+
+4. Make a note of the public URL of your server. It must be available over `https`.
 
 ### Enable Fanout on your Fastly service, and point it at your backend
 

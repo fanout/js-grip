@@ -28,8 +28,11 @@ See [Running the examples on Fastly Fanout](#running-the-examples-with-fastly-fa
    Pushpin configuration):
 
 ```
-* 127.0.0.1:3000
+* 127.0.0.1:3000,over_http
 ```
+
+The `over_http` option makes Pushpin send WebSocket connections to the application as
+WebSocket-over-HTTP requests. The `websocket` example needs it. The `http-stream` example does not use it.
 
 2. Start Pushpin.
 
