@@ -16,9 +16,8 @@ Each example can be run locally by running it alongside an instance of
 
 To run the examples locally, you'll need:
 
-* Node.js 16.0 or newer
-  * If you use Node.js 16.15 or newer, then the `isomorphic-fetch` dependency
-    can be removed. 
+* Node.js 22 or newer
+  * Node.js 22 has `fetch`, so the `isomorphic-fetch` dependency can be removed.
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
 > NOTE: Instead of local Pushpin, you can also run the examples using Fastly Fanout for the GRIP proxy.
@@ -42,7 +41,9 @@ By default, it will listen on port 7999, with a publishing
 endpoint open on port 5561. Leave Pushpin running in that terminal window.
 
 3. In a new terminal window, switch to the example's directory, and
-   install dependencies:
+   install dependencies. The examples use the local `@fanoutio/grip` package, so
+   build it in the root of this repository first
+   (see [Using the local package](../README.md#using-the-local-package)):
 
 ```
 npm install
@@ -257,7 +258,7 @@ The steps below are for Glitch, but you may run the example code on any publicly
         * Don't forget to put single quotes around the whole thing, so that Glitch can treat the colon and ampersand literally.
       * `GRIP_VERIFY_KEY` - Set this to the value `{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"CKo5A1ebyFcnmVV8SE5On-8G81JyBjSvcrx4VLetWCg\",\"y\":\"7gwJqaU6N8TP88--twjkwoB36f-pT3QsmI46nPhjO7M\"}`
 
-You're free to use any other platform as well so long as it runs Node.js 16 or newer. If you do this, make sure that:
+You're free to use any other platform as well so long as it runs Node.js 22 or newer. If you do this, make sure that:
   * Make sure that your application has a public URL that is available over `https`.
   * You have set the environment variables as listed above.
   * You start the application with `npm run start`.

@@ -1,6 +1,6 @@
 # Examples
 
-In this directory you will find examples of using `@fanoutio/js-grip` to enable the
+In this directory you will find examples of using `@fanoutio/grip` to enable the
 use of GRIP in your application. For more details, see the `README` files under
 each example.
 
@@ -32,3 +32,46 @@ each example.
 * [`nextjs/`](./nextjs) - Usage with a Next.js application as the origin.
   * [`http-stream/`](./nextjs/http-stream) - HTTP streaming using GRIP.
   * [`websocket/`](./nextjs/websocket) - WebSocket-over-HTTP using GRIP.
+
+## Using the local package
+
+The examples use the `@fanoutio/grip` package from this repository, and not the
+package from npm. Each example has `"@fanoutio/grip": "file:../../.."` in its
+`package.json`, and an `.npmrc` file that sets `install-links=true`. With these
+settings, npm installs a copy of the package (the files in `build/`) in the
+`node_modules` directory of the example. The Bun and Deno examples also use npm
+to install their dependencies, because Bun links the folder in place of a copy.
+
+> NOTE: `@fanoutio/grip` needs Node.js 22 or newer. On Fastly Compute, it needs
+`@fastly/js-compute` 4.0 or newer.
+
+Before you install an example, build the package in the root of this repository:
+
+```
+npm install
+npm run build-package
+```
+
+Then, in the directory of the example, install the dependencies:
+
+```
+npm install
+```
+
+After you change the source of `@fanoutio/grip`, build the package again, and then
+refresh the copy in the example:
+
+```
+rm -rf node_modules/@fanoutio
+npm install
+```
+
+### Copying an example out of this repository
+
+If you copy an example out of this repository, it can no longer find the local
+package. In the copy, change the `@fanoutio/grip` dependency to the package from
+npm (you can also delete the `.npmrc` file):
+
+```
+npm install @fanoutio/grip
+```

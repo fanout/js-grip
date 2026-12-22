@@ -16,7 +16,7 @@ Each example can be run locally by running it alongside an instance of
 
 To run the examples locally, you'll need:
 
-* Node.js (v18 or newer)
+* Node.js (v22 or newer)
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
 > NOTE: Instead of local Pushpin, you can also run the examples using Fastly Fanout for the GRIP proxy.
@@ -40,7 +40,9 @@ By default, it will listen on port 7999, with a publishing
 endpoint open on port 5561. Leave Pushpin running in that terminal window.
 
 3. In a new terminal window, switch to the example's directory, and
-   install dependencies:
+   install dependencies. The examples use the local `@fanoutio/grip` package, so
+   build it in the root of this repository first
+   (see [Using the local package](../README.md#using-the-local-package)):
 
 ```
 npm install
