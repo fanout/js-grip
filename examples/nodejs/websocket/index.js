@@ -10,7 +10,6 @@ import {
     getWebSocketContextFromNodeReq,
 } from '@fanoutio/grip';
 import { buildFanoutGripConfig } from '@fanoutio/grip/fastly-fanout';
-import 'isomorphic-fetch'; // Only needed for Node < 16.15
 
 // Configure the Publisher.
 let gripConfig = 'http://127.0.0.1:5561/';

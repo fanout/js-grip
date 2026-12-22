@@ -16,7 +16,8 @@ Each example can be run locally by running it alongside an instance of
 
 To run the examples locally, you'll need:
 
-* Deno - [installation instructions](https://docs.deno.com/runtime/manual#install-deno)
+* Deno 2.0 or newer - [installation instructions](https://docs.deno.com/runtime/manual#install-deno)
+* Node.js 22 or newer (to install the dependencies with `npm`)
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
 > NOTE: Instead of local Pushpin, you can also run the examples using Fastly Fanout for the GRIP proxy.
@@ -39,7 +40,14 @@ pushpin
 By default, it will listen on port 7999, with a publishing
 endpoint open on port 5561. Leave Pushpin running in that terminal window.
 
-3. In a new terminal window, switch to the example's directory.
+3. In a new terminal window, switch to the example's directory, and
+   install dependencies. The examples use the local `@fanoutio/grip` package, so
+   build it in the root of this repository first
+   (see [Using the local package](../README.md#using-the-local-package)):
+
+```
+npm install
+```
 
 4. Start the example:
 
@@ -77,9 +85,9 @@ Additionally, in the example, the utility function `parseGripUri` is used to mer
 if it's required by the proxy.
 
 ```typescript
-const gripUrl = Deno.env.GRIP_URL;
+const gripUrl = Deno.env.get('GRIP_URL');
 if (gripUrl) {
-    gripConfig = parseGripUri(gripUrl, { 'verify-key': Deno.env.GRIP_VERIFY_KEY });
+    gripConfig = parseGripUri(gripUrl, { 'verify-key': Deno.env.get('GRIP_VERIFY_KEY') });
 }
 ```
 
@@ -88,8 +96,8 @@ are checked, and if present, they are used with the `buildFanoutGripConfig()` fu
 build the `gripConfig`.
 
 ```typescript
-const fanoutServiceId = Deno.env.FANOUT_SERVICE_ID;
-const fanoutApiToken = Deno.env.FANOUT_API_TOKEN;
+const fanoutServiceId = Deno.env.get('FANOUT_SERVICE_ID');
+const fanoutApiToken = Deno.env.get('FANOUT_API_TOKEN');
 if (fanoutServiceId != null && fanoutApiToken != null) {
     gripConfig = buildFanoutGripConfig({
         serviceId: fanoutServiceId,
@@ -226,6 +234,8 @@ fastly compute publish --status-check-off
 
 Follow the steps provided by [Deno Deploy](https://dash.deno.com/account/overview) to set up your code to be deployed to
 Deno's platform.
+
+> NOTE: Deno Deploy does not use the `node_modules` directory of the example, so it cannot use the local `@fanoutio/grip` package. To deploy, use `@fanoutio/grip` from npm. See [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository), and the steps for Deno there.
 
 You'll want to deploy and keep in mind the following:
 

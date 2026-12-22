@@ -16,7 +16,8 @@ alongside an instance of [Pushpin](https://pushpin.org/).
 
 To run the examples locally, you'll need:
 
-* Node.js 16.0 or newer (to build the example)
+* Node.js 22.12 or newer (to build the example; `@fastly/js-compute` 4 needs it)
+  * The example uses `@fastly/js-compute` 4.0 or newer.
 * Fastly CLI - [installation instructions](https://www.fastly.com/documentation/reference/tools/cli/)
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
@@ -41,7 +42,9 @@ By default, it will listen on port 7999, with a publishing
 endpoint open on port 5561. Leave Pushpin running in that terminal window.
 
 3. In a new terminal window, switch to the example's directory, and
-   install dependencies:
+   install dependencies. The examples use the local `@fanoutio/grip` package, so
+   build it in the root of this repository first
+   (see [Using the local package](../README.md#using-the-local-package)):
 
 ```
 npm install

@@ -16,7 +16,7 @@ Each example can be run locally by running it alongside an instance of
 
 To run the examples locally, you'll need:
 
-* Node.js (v18 or newer)
+* Node.js (v22 or newer)
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
 > NOTE: Instead of local Pushpin, you can also run the examples using Fastly Fanout for the GRIP proxy.
@@ -40,7 +40,9 @@ By default, it will listen on port 7999, with a publishing
 endpoint open on port 5561. Leave Pushpin running in that terminal window.
 
 3. In a new terminal window, switch to the example's directory, and
-   install dependencies:
+   install dependencies. The examples use the local `@fanoutio/grip` package, so
+   build it in the root of this repository first
+   (see [Using the local package](../README.md#using-the-local-package)):
 
 ```
 npm install
@@ -215,6 +217,8 @@ fastly compute publish --status-check-off
 
 Follow the steps provided by [Vercel](https://vercel.com/docs/frameworks/nextjs) to set up your code to be deployed to
 Vercel's platform.
+
+> NOTE: This platform installs the dependencies itself, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). To deploy, use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
 
 You'll want to deploy and keep in mind the following:
 

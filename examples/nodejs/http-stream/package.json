@@ -1,8 +1,7 @@
 {
   "type": "module",
   "dependencies": {
-    "@fanoutio/grip": "^4.3.0",
-    "isomorphic-fetch": "^3.0.0"
+    "@fanoutio/grip": "file:../../.."
   },
   "scripts": {
     "start": "node ./index.js"

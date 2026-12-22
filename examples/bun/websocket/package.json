@@ -1,5 +1,5 @@
 {
-  "name": "http-stream",
+  "name": "websocket",
   "type": "module",
   "scripts": {
     "start": "bun ./index.ts"
@@ -11,6 +11,6 @@
     "typescript": "^5.0.0"
   },
   "dependencies": {
-    "@fanoutio/grip": "^4.3.0"
+    "@fanoutio/grip": "file:../../.."
   }
 }
