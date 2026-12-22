@@ -236,7 +236,7 @@ fastly compute publish --status-check-off
 
 The steps below work for any publicly accessible Node.js server that runs Node.js 22 or newer.
 
-> NOTE: The server installs the dependencies itself, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). To deploy, use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
+> NOTE: The copy of the example on the server is outside this repository, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). It must use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
 
 1. Copy the files of the example to your server, and install the dependencies with `npm install`.
 
