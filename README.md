@@ -21,45 +21,6 @@ Authors: Katsuyuki Omuro <komuro@fastly.com>, Konstantin Bokarius <kon@fanout.io
 
 For the full list and how to upgrade, see [CHANGELOG.md](CHANGELOG.md).
 
-## New for v4
-
-### Breaking changes
-
-- Simplified build, now exported as ESM modules only. If you require CommonJS support or
-  a browser build, use v3.
-- A number of classes and interfaces have been removed for simplification. Particularly, base
-  classes designed for overriding have been removed in favor of configuration.
-- A number of classes whose fields had previously been public now hold them privately; those values
-  must now be accessed through accessor functions.
-- The `isWsOverHttp()` and `getWebSocketContextFromReq()` functions now work with
-  `Request` objects rather than Node.js's `IncomingMessage` objects.
-   - Versions of these functions that work with `IncomingMessage` are available as `isNodeReqWsOverHttp`
-     and `getWebSocketContextFromNodeReq`. These are exported from `@fanoutio/grip/node`, and are also
-     exported from `@fanoutio/grip` when the condition `"node"` is present when
-     resolving imports. 
-
-For detailed breaking changes, see the [detailed list](#detailed-breaking-changes).
-
-### Other changes
-
-- Updated to be [Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API)-first, allowing
-  for running natively under more platforms such as Fastly Compute, Cloudflare Workers, Deno, Bun, etc.
-  without the need for polyfilling Node.js builtins.
-- Separated out Node.js support into its own export, `"@fanoutio/grip/node"`.
-- `GRIP_URL` now allows `key` and `verify-key` query parameters to be provided as:
-  - JSON stringified representation of `JsonWebKey`
-  - base64-encoded representations (prefixed with `base64:`) of `Uint8Array`, JSON-stringified `JsonWebKey`,
-    or PEM file (SPKI or PKCS#8).
-  - Also see [More on Keys](#more-on-keys).
-- `parseGripUri` now accepts a second parameter which can be used to merge parameters into a `IGripConfig`.
-- `validateGripSig` is now available on `Publisher`, allowing you to easily check a
-  `Grip-Sig` header against the publisher clients registered with a `Publisher`.
-- `Publisher` can now be configured with a custom channel prefix that will be applied
-  when publishing messages.
-- `Publisher` can now be configured with an override `fetch()` function that will be
-  called when publishing messages.
-- Public Keys for Fastly Fanout are now exported as constants.
- 
 ## Installation
 
 ```sh
@@ -818,80 +779,7 @@ A PEM key with the RSA-PSS key type (`id-RSASSA-PSS`) is not supported. For an R
 > - If `key` is a JWK object or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
 > - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
 
-### Detailed Breaking Changes
-
-- The authorization classes now require the `buildHeader()` function to return a `Promise` that
-  resolves to a `string`. Previously they returned the `string` directly.
-- `HttpResponseFormat` now specifically works with `string` and `Uint8Array`.
-  Previously the body could be anything that supported a `.toString()` function.
-- `IWebSocketEvent` now requires the `content` field and `getContent` accessor to be
-  `string` or `Uint8Array`. Previously, this could also be `number[]`, but this is no longer
-  supported.
-- `WebSocketContext` now requires the `meta` parameter of its constructor to be an object whose
-  values are `string`. Previously, this could be any JavaScript object.
-- `WebSocketEvent` now requires the `content` parameter of its constructor to be
-  `string` or `Uint8Array`. Previously, this could also be `number[]`, but this is no longer
-  supported.
-- `createWebSocketControlMessage` now requires the `args` parameter to be an object whose
-  values are `string`. Previously, this could be any JavaScript object.
-- `GripInstruct` now requires the `meta` field, if it's used, to be an object whose
-  values are `string`. Previously, this could be any JavaScript object.
-- `IFormat` now requires the `export()` function to return an object whose values are JSON-serializable.
-  Previously, values could be of any type.
-- `IItemExport` now requires the `formats` field to be an object whose values are JSON-serializable.
-  Previously, values could be of any type.
-- Classes that have been removed:
-  - `Auth.Base`
-  - `Response`
-  - `NodeApiRequest`
-  - `NodeApiResponse`
-  - `PublisherBase`
-  - `PublisherTransport`
-- Class fields and functions that have been removed:
-  - `Auth.Basic`
-    - `user` - use `getUser()`
-    - `pass` - use `getPass()`
-  - `Auth.Bearer`
-    - `token` - use `getToken()`
-  - `Auth.Jwt`
-    - `claim` - use `getClaim()`
-    - `key` - use `getKey()`
-  - `PublisherClient`
-    - `auth` - use `getAuth()`
-    - `transport`
-    - `verifyComponents` - use `getVerifyIss()` and `getVerifyKey()`
-    - `setAuthBasic()`
-    - `setAuthBearer()`
-    - `setAuthJwt()`
-    - `setVerifyComponents()`
-    - `_startPubCall()`
-    - `_performHttpRequest()`
-    - `_finishHttpRequest()`
-  - `Publisher`
-    - `buildPublisherClient()`
-    - `parseGripUri()`
-  - `WebSockeContext`
-    - `inEvents`
-    - `readIndex`
-- Interfaces that have been removed:
-  - `FetchResponse`
-  - `IApiRequest`
-  - `IApiResponse`
-  - `IExportedResponse`
-  - `IGripConfigBase`
-  - `IPublisherTransport`
-  - `IReqHeaders`
-- Functions that have been removed:
-  - `flattenHeader()`
-  - `getWebSocketContextFromApiRequest()`
-  - `isApiRequestWsOverHttp()`
-  - `isString()`
-  - `toBuffer()`
-  - `parseGripUriCustomParams()`
-  - `parseQueryString()`
-
 ## License
 
-(C) 2015, 2020 Fanout, Inc.  
-(C) 2023 Fastly, Inc.
+(C) 2026 Fastly, Inc.  
 Licensed under the MIT License, see file LICENSE.md for details.
