@@ -183,6 +183,8 @@ describe('WebSocketContext', () => {
 				[[3, 232], [3, 232]],
 				[[3, 235], [3, 235]],
 				[[3, 239], [3, 239]],
+				[[3, 241], [3, 241]],
+				[[3, 243], [3, 243]],
 				[[3, 246], [3, 246]],
 				[[11, 184], [11, 184]],
 				[[19, 135], [19, 135]],
@@ -196,8 +198,8 @@ describe('WebSocketContext', () => {
 				assert.deepStrictEqual(events[0].getContent(), new Uint8Array(octets), `client close code ${ws.closeCode}`);
 			}
 		});
-		it('sends 1000 when close() gets no code and the client sent a code that an endpoint must not send', () => {
-			for (const code of [0, 999, 1004, 1005, 1006, 1015, 1016, 2999, 5000, 65535]) {
+		it('sends 1000 when close() gets no code and the client sent a code that the server cannot send', () => {
+			for (const code of [0, 999, 1004, 1005, 1006, 1010, 1015, 1016, 2999, 5000, 65535]) {
 				const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', new Uint8Array([code >> 8, code & 0xff]))]);
 				assert.strictEqual(ws.recv(), null);
 				assert.strictEqual(ws.closeCode, code);
@@ -214,6 +216,15 @@ describe('WebSocketContext', () => {
 			ws.close(1005);
 			assert.strictEqual(ws.outCloseCode, 1005);
 			assert.deepStrictEqual(ws.getOutgoingEvents()[0].getContent(), new Uint8Array([3, 237]));
+		});
+		it('sends 1000 when closed is set without close()', () => {
+			const ws = new WebSocketContext('conn-1', {}, []);
+			ws.closed = true;
+			assert.strictEqual(ws.outCloseCode, null);
+			const events = ws.getOutgoingEvents();
+			assert.strictEqual(events.length, 1);
+			assert.strictEqual(events[0].getType(), 'CLOSE');
+			assert.deepStrictEqual(events[0].getContent(), new Uint8Array([3, 232]));
 		});
 		it('sends 1000 when close() gets no code and the CLOSE of the client has no code', () => {
 			const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE')]);
