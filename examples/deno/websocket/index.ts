@@ -94,8 +94,7 @@ async function handler(request: Request) {
 
         // Serialize the outgoing messages
         const events = wsContext.getOutgoingEvents();
-        // Copy the bytes into a buffer type that `Response` accepts as a body in newer TypeScript versions
-        const responseBody = new Uint8Array(encodeWebSocketEvents(events));
+        const responseBody = encodeWebSocketEvents(events);
 
         // Return the response
         return new Response(
