@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `PemKey.getKeyLike()` throws for an HS alg (HS256, HS384, or HS512). A private PEM or JWK gives a `CryptoKey` that can only sign. When `JwkKey.getSecretOrKeyLike()` gets no alg, it uses the `alg` field of the JWK, or a default alg for the key type.
   - A private key (PKCS#8 PEM, or a JWK that has `d`) used as `verify_key` no longer verifies a `Grip-Sig` header. Use the public key.
   - A JWK can only do the operations that its `key_ops` and `use` fields allow.
-  - A PEM key must have the RSA key type. A PEM key with the RSA-PSS key type is not supported.
+  - A PEM key with the RSA-PSS key type is not supported. For an RSA key, use the RSA key type.
   - Publishing with an empty JWT secret fails with a `PublishError`. This also applies when `control_iss` is set and `key` is not set.
   - `validateSig()` does not accept ES256K or Ed448 tokens.
   - `validateSig()` accepts only compact tokens (three parts) in strict base64url: no padding, no `+` or `/`, and no whitespace. It rejects a token that has a `crit` header parameter.

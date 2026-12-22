@@ -805,7 +805,7 @@ The supported algorithms are HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES
 PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them.
 On Fastly Compute, EdDSA needs `@fastly/js-compute` 4.1 or later, and PS256, PS384, and PS512 do not work.
 ES256K and EdDSA with Ed448 are not supported.
-A PEM key must have the RSA key type (`rsaEncryption`). A PEM key with the RSA-PSS key type (`id-RSASSA-PSS`) is not supported.
+A PEM key with the RSA-PSS key type (`id-RSASSA-PSS`) is not supported. For an RSA key, use the RSA key type (`rsaEncryption`).
 
 > NOTE: If your origin application is running on Fastly Compute, use `@fastly/js-compute` 4.0 or later.
 > Earlier versions do not support PEM-formatted keys.
