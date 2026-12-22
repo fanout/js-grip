@@ -17,7 +17,6 @@ Each example can be run locally by running it alongside an instance of
 To run the examples locally, you'll need:
 
 * Node.js 22 or newer
-  * Node.js 22 has `fetch`, so the `isomorphic-fetch` dependency can be removed.
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
 > NOTE: Instead of local Pushpin, you can also run the examples using Fastly Fanout for the GRIP proxy.
