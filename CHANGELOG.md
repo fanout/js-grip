@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `WebSocketContext.close()` with no code no longer sends the close code 0, which is not a valid WebSocket close code. Through Pushpin, the client got the close code 1006 (abnormal closure). Now `close()` sends the close code that the client sent, or 1000 (normal closure) if the client did not send a close code. ([#70](https://github.com/fanout/js-grip/issues/70))
+- `WebSocketContext.recv()` now sets `closeCode` also when the `CLOSE` event has a close reason after the close code.
+
 ## [5.0.0] - 2026-12-22
 
 ### Changed

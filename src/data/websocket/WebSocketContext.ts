@@ -12,7 +12,11 @@ function encodeCloseCode(code: number) {
     return new Uint8Array([(value >> 8) & 0xff, value & 0xff]);
 }
 
-// Decodes a 2-byte big-endian unsigned integer.
+// The close code for a normal closure (RFC 6455, section 7.4.1).
+const NORMAL_CLOSURE = 1000;
+
+// Decodes the first 2 bytes as a big-endian unsigned integer.
+// In the content of a CLOSE event, the close reason can follow these 2 bytes.
 function decodeCloseCode(octets: Uint8Array) {
     return (octets[0] << 8) | octets[1];
 }
@@ -49,9 +53,16 @@ export class WebSocketContext {
         this.accepted = true;
     }
 
-    close(code = 0) {
+    /**
+     * Closes the WebSocket connection: `getOutgoingEvents()` then includes a `CLOSE` event.
+     *
+     * @param code The close code to send. If you do not give a code, the close code that
+     * the client sent (`closeCode`) is used. If the client did not send a close code,
+     * 1000 (normal closure) is used.
+     */
+    close(code?: number) {
         this.closed = true;
-        this.outCloseCode = code;
+        this.outCloseCode = code ?? this.closeCode ?? NORMAL_CLOSURE;
     }
 
     handleUpcomingPingsAndPongs() {
@@ -123,7 +134,7 @@ export class WebSocketContext {
 
         if (type === 'CLOSE') {
             const { content } = e;
-            if (content instanceof Uint8Array && content.length === 2) {
+            if (content instanceof Uint8Array && content.length >= 2) {
                 this.closeCode = decodeCloseCode(content);
             }
             return null;
@@ -183,7 +194,7 @@ export class WebSocketContext {
             events.push(event);
         }
         if (this.closed) {
-            events.push(new WebSocketEvent('CLOSE', encodeCloseCode(this.outCloseCode ?? 0)));
+            events.push(new WebSocketEvent('CLOSE', encodeCloseCode(this.outCloseCode ?? NORMAL_CLOSURE)));
         }
         return events;
     }

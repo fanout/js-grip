@@ -113,12 +113,22 @@ describe('WebSocketContext', () => {
 				assert.strictEqual(ws.closeCode, code);
 			}
 		});
-		it('does not set the close code if the CLOSE content is not 2 bytes', () => {
+		it('decodes the close code from the first 2 bytes when the CLOSE content has a reason', () => {
+			for (const [octets, code] of [
+				[[3, 232, 98, 121, 101], 1000],
+				[[3, 233, 65], 1001],
+				[[15, 161, 65, 66], 4001],
+			] as [number[], number][]) {
+				const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', new Uint8Array(octets))]);
+				assert.strictEqual(ws.recv(), null);
+				assert.strictEqual(ws.closeCode, code);
+			}
+		});
+		it('does not set the close code if the CLOSE content is shorter than 2 bytes or is not binary', () => {
 			for (const content of [
 				undefined,
 				new Uint8Array([]),
 				new Uint8Array([3]),
-				new Uint8Array([3, 232, 65, 66]),
 				'\x03\xe8',
 			]) {
 				const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', content)]);
@@ -128,7 +138,6 @@ describe('WebSocketContext', () => {
 		});
 		it('encodes the close code as a 2-byte big-endian value', () => {
 			for (const [code, octets] of [
-				[undefined, [0, 0]],
 				[0, [0, 0]],
 				[1, [0, 1]],
 				[1000, [3, 232]],
@@ -142,6 +151,57 @@ describe('WebSocketContext', () => {
 				assert.strictEqual(events.length, 1);
 				assert.strictEqual(events[0].getType(), 'CLOSE');
 				assert.deepStrictEqual(events[0].getContent(), new Uint8Array(octets));
+			}
+		});
+		it('sends 1000 when close() gets no code and the client did not close', () => {
+			const ws = new WebSocketContext('conn-1', {}, []);
+			ws.close();
+			assert.strictEqual(ws.outCloseCode, 1000);
+			const events = ws.getOutgoingEvents();
+			assert.strictEqual(events.length, 1);
+			assert.strictEqual(events[0].getType(), 'CLOSE');
+			assert.deepStrictEqual(events[0].getContent(), new Uint8Array([3, 232]));
+		});
+		it('sends the close code of the client when close() gets no code', () => {
+			for (const [content, octets] of [
+				[[3, 232], [3, 232]],
+				[[3, 233], [3, 233]],
+				[[15, 161], [15, 161]],
+				[[15, 161, 98, 121, 101], [15, 161]],
+			] as [number[], number[]][]) {
+				const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', new Uint8Array(content))]);
+				assert.strictEqual(ws.recv(), null);
+				ws.close();
+				const events = ws.getOutgoingEvents();
+				assert.strictEqual(events.length, 1);
+				assert.strictEqual(events[0].getType(), 'CLOSE');
+				assert.deepStrictEqual(events[0].getContent(), new Uint8Array(octets), `client CLOSE content ${content}`);
+			}
+		});
+		it('sends 1000 when close() gets no code and the CLOSE of the client has no code', () => {
+			const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE')]);
+			assert.strictEqual(ws.recv(), null);
+			assert.strictEqual(ws.closeCode, null);
+			ws.close();
+			const events = ws.getOutgoingEvents();
+			assert.strictEqual(events.length, 1);
+			assert.strictEqual(events[0].getType(), 'CLOSE');
+			assert.deepStrictEqual(events[0].getContent(), new Uint8Array([3, 232]));
+		});
+		it('sends the code given to close() also when the client sent a different close code', () => {
+			for (const [code, octets] of [
+				[0, [0, 0]],
+				[1000, [3, 232]],
+				[4000, [15, 160]],
+			] as [number, number[]][]) {
+				const ws = new WebSocketContext('conn-1', {}, [new WebSocketEvent('CLOSE', new Uint8Array([3, 233]))]);
+				assert.strictEqual(ws.recv(), null);
+				ws.close(code);
+				assert.strictEqual(ws.outCloseCode, code);
+				const events = ws.getOutgoingEvents();
+				assert.strictEqual(events.length, 1);
+				assert.strictEqual(events[0].getType(), 'CLOSE');
+				assert.deepStrictEqual(events[0].getContent(), new Uint8Array(octets), `close code ${code}`);
 			}
 		});
 		it('clamps and truncates out-of-range close codes when it encodes them', () => {
