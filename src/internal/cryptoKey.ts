@@ -13,7 +13,22 @@ function isEmptySecret(key: Uint8Array | CryptoKey) {
     return algorithm.name === 'HMAC' && algorithm.length === 0;
 }
 
+// Returns true if the 'key_ops' and 'use' fields of the JWK allow the usage.
+// If 'key_ops' is present, it must be an array that includes the usage.
+// If 'use' is present, it must be 'sig'.
+// If both fields are present, both must allow the usage.
+function jwkAllowsUsage(jwk: JsonWebKey, usage: 'sign' | 'verify') {
+    if (jwk.key_ops !== undefined && !(Array.isArray(jwk.key_ops) && jwk.key_ops.includes(usage))) {
+        return false;
+    }
+    if (jwk.use !== undefined && jwk.use !== 'sig') {
+        return false;
+    }
+    return true;
+}
+
 // Gets a CryptoKey that can sign or verify (as given by usage) a JWS that uses the alg.
+// For a JwkKey, the 'key_ops' and 'use' fields of the JWK must allow the usage.
 // Throws an Error if the key is an empty secret.
 // Throws if the key cannot be used with the alg, or does not allow the usage.
 export async function getJwsCryptoKey(
@@ -25,6 +40,9 @@ export async function getJwsCryptoKey(
     if (key instanceof PemKey) {
         cryptoKey = await key.getKeyLike(alg);
     } else if (key instanceof JwkKey) {
+        if (!jwkAllowsUsage(key.jwk, usage)) {
+            throw new TypeError(`The JWK does not allow the ${usage} operation`);
+        }
         cryptoKey = await key.getSecretOrKeyLike(alg);
     } else {
         cryptoKey = key;

@@ -788,6 +788,7 @@ CryptoKey, or export it in PEM or JWK format.
 They may also be provided as [JsonWebKey](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/importKey#json_web_key)
 objects (or JSON-stringified representations of `JsonWebKey` objects, or `Uint8Array` encodings of JSON-stringified
 representations of `JsonWebKey` objects). In these cases, they will be converted to CryptoKey as they are read.
+A JWK can only do the operations that its `key_ops` and `use` fields allow.
 
 Finally, they may also be provided as PEM-encoded strings (or `Uint8Array` encodings of PEM-encoded strings):
 `key` as a PEM-encoded PKCS#8 private key, and `verify_key` as a PEM-encoded SPKI public key.

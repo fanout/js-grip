@@ -83,6 +83,8 @@ export class JwkKey {
   // If alg is not given, the alg field of the JWK is used. If the JWK has no alg field,
   // a default alg for the key type is used: HS256 for oct, RS256 for RSA,
   // the ES alg of the curve for EC, and EdDSA for Ed25519.
+  // This method does not read the 'key_ops' and 'use' fields of the JWK. validateSig() and
+  // Auth.Jwt check them before they use the key.
   // Throws Error('JWK type not supported.') if the JWK has no 'kty' value.
   // Throws if the alg is not supported, or if the key does not match the alg.
   async getSecretOrKeyLike(alg?: string): Promise<Uint8Array | CryptoKey> {
