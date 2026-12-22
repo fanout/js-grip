@@ -85,5 +85,11 @@
   },
   "engines": {
     "node": ">= 22"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.5"
+    }
   }
 }
