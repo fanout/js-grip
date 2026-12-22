@@ -1,5 +1,5 @@
 import * as Auth from '../auth/index.js';
-import { getVerifyComponents, loadKey, type VerifyComponents } from '../utilities/index.js';
+import { getVerifyComponents, loadKey, type JwkKey, type PemKey, type VerifyComponents } from '../utilities/index.js';
 import { PublishError } from './PublishError.js';
 import { type IItem } from '../data/index.js';
 import { type IGripConfig } from './IGripConfig.js';
@@ -72,7 +72,7 @@ export class PublisherClient implements IPublisherClient {
         return this._verifyComponents?.verifyIss;
     }
 
-    getVerifyKey() {
+    getVerifyKey(): Uint8Array | CryptoKey | PemKey | JwkKey | undefined {
         return this._verifyComponents?.verifyKey;
     }
 

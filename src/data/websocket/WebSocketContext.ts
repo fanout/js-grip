@@ -85,7 +85,7 @@ export class WebSocketContext {
         this.outEvents.push(new WebSocketEvent('DISCONNECT'));
     }
 
-    recvRaw() {
+    recvRaw(): Uint8Array | string | null {
         this.handleUpcomingPingsAndPongs();
 
         let e: IWebSocketEvent | undefined = undefined;
