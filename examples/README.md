@@ -25,9 +25,9 @@ each example.
   * [`http-stream/`](./cloudflare-workers/http-stream) - HTTP streaming using GRIP.
   * [`websocket/`](./cloudflare-workers/websocket) - WebSocket-over-HTTP using GRIP.
 
-* [`remix/`](./remix) - Usage with a Remix application as the origin.
-  * [`http-stream/`](./remix/http-stream) - HTTP streaming using GRIP.
-  * [`websocket/`](./remix/websocket) - WebSocket-over-HTTP using GRIP.
+* [`react-router/`](./react-router) - Usage with a React Router application as the origin.
+  * [`http-stream/`](./react-router/http-stream) - HTTP streaming using GRIP.
+  * [`websocket/`](./react-router/websocket) - WebSocket-over-HTTP using GRIP.
 
 * [`nextjs/`](./nextjs) - Usage with a Next.js application as the origin.
   * [`http-stream/`](./nextjs/http-stream) - HTTP streaming using GRIP.
