@@ -52,7 +52,7 @@
     "build-package": "npm run build-package:clean && npm run build-package:compile",
     "build-package:clean": "rimraf build",
     "build-package:compile": "tsc --build tsconfig.build.json",
-    "coverage": "c8 npm test",
+    "coverage": "npm run test:unit:compile && node --enable-source-maps --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" \"./build-test/test/**/*.test.js\"",
     "test": "npm run test:unit",
     "test:unit": "npm run test:unit:compile && node --enable-source-maps --test \"./build-test/test/**/*.test.js\"",
     "test:unit:compile": "rimraf build-test && tsc -p tsconfig.test.json"
@@ -76,7 +76,6 @@
   "devDependencies": {
     "@types/debug": "^4.1.5",
     "@types/node": "^22.20.8",
-    "c8": "^12.0.0",
     "jose": "^5.2.2",
     "rimraf": "^6.1.6",
     "typescript": "^7.1.2"
@@ -86,11 +85,5 @@
   },
   "engines": {
     "node": ">= 22"
-  },
-  "overrides": {
-    "test-exclude": {
-      "glob": "^15.0.9",
-      "minimatch": "^11.0.21"
-    }
   }
 }
