@@ -52,9 +52,9 @@
     "build-package": "npm run build-package:clean && npm run build-package:compile",
     "build-package:clean": "rimraf build",
     "build-package:compile": "tsc --build tsconfig.build.json",
-    "coverage": "c8 npm test",
+    "coverage": "npm run test:unit:compile && node --enable-source-maps --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" \"./build-test/test/**/*.test.js\"",
     "test": "npm run test:unit",
-    "test:unit": "npm run test:unit:compile && glob -c \"node --enable-source-maps --test\" \"./build-test/test/**/*.test.js\"",
+    "test:unit": "npm run test:unit:compile && node --enable-source-maps --test \"./build-test/test/**/*.test.js\"",
     "test:unit:compile": "rimraf build-test && tsc -p tsconfig.test.json"
   },
   "repository": {
@@ -76,10 +76,8 @@
   "devDependencies": {
     "@types/debug": "^4.1.5",
     "@types/node": "^22.20.8",
-    "c8": "^8.0.1",
-    "glob-bin": "^1.1.0",
     "jose": "^5.2.2",
-    "rimraf": "^3.0.2",
+    "rimraf": "^6.1.6",
     "typescript": "^7.1.2"
   },
   "dependencies": {
@@ -87,5 +85,11 @@
   },
   "engines": {
     "node": ">= 22"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.5"
+    }
   }
 }
