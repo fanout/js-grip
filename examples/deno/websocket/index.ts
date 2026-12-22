@@ -8,8 +8,8 @@ import {
     parseGripUri,
     Publisher,
     WebSocketMessageFormat,
-} from 'npm:@fanoutio/grip@^4.1';
-import { buildFanoutGripConfig } from 'npm:@fanoutio/grip@^4.1/fastly-fanout';
+} from '@fanoutio/grip';
+import { buildFanoutGripConfig } from '@fanoutio/grip/fastly-fanout';
 
 // Configure the Publisher.
 let gripConfig: string | IGripConfig = 'http://127.0.0.1:5561/';
