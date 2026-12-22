@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `WebSocketContext.close()` with no code no longer sends the close code 0, which is not a valid WebSocket close code. Through Pushpin, the client got the close code 1006 (abnormal closure). Now `close()` sends the close code that the client sent, if an endpoint can send that code in a Close frame. Otherwise, it sends 1000 (normal closure). ([#70](https://github.com/fanout/js-grip/issues/70))
+- `WebSocketContext.close()` now correctly sends the close code that the client sent, or 1000 (normal closure) otherwise. Before, it sent the close code 0, which is not valid. ([#70](https://github.com/fanout/js-grip/issues/70))
 - `WebSocketContext.recv()` now sets `closeCode` also when the `CLOSE` event has a close reason after the close code.
 
 ## [5.0.0] - 2026-12-22
