@@ -1,5 +1,5 @@
 {
-  "name": "http-stream",
+  "name": "websocket",
   "type": "module",
   "scripts": {
     "start": "bun ./index.ts"

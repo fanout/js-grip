@@ -1,5 +1,5 @@
 {
-  "name": "http-stream",
+  "name": "websocket",
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
