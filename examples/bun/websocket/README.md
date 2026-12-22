@@ -49,7 +49,7 @@ Connected (press CTRL+C to quit)
 3. Open a separate terminal window, and type the following:
 
 ```
-curl -X POST -d "Hello" "https://127.0.0.1:7999/api/broadcast"
+curl -X POST -d "Hello" "http://127.0.0.1:7999/api/broadcast"
 ```
 
 This publishes the given message (to the channel `test`).  You should see the message `Hello`
