@@ -256,11 +256,10 @@ You'll want to deploy and keep in mind the following:
         * `FANOUT_SERVICE_ID` - Set this to your Fastly service ID.
         * `FANOUT_API_TOKEN` - Set this to your Fastly API token.
      2. Using `GRIP_URL`:
-        * `GRIP_URL` - Set this to `'https://api.fastly.com/service/<SERVICE_ID>?key=<FASTLY_API_TOKEN>&verify-iss=fastly:<SERVICE_ID>'`.
+        * `GRIP_URL` - Set this to `https://api.fastly.com/service/<SERVICE_ID>?key=<FASTLY_API_TOKEN>&verify-iss=fastly:<SERVICE_ID>`.
             * Replace both instances of `<SERVICE_ID>` in the URL with your Fastly service ID.
             * Replace `<FASTLY_API_TOKEN>` in the URL with your Fastly API token.
-            * Don't forget to put single quotes around the whole thing, so that Glitch can treat the colon and ampersand literally.
-        * `GRIP_VERIFY_KEY` - Set this to the value `{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"CKo5A1ebyFcnmVV8SE5On-8G81JyBjSvcrx4VLetWCg\",\"y\":\"7gwJqaU6N8TP88--twjkwoB36f-pT3QsmI46nPhjO7M\"}`
+        * `GRIP_VERIFY_KEY` - Set this to the value `{"kty":"EC","crv":"P-256","x":"CKo5A1ebyFcnmVV8SE5On-8G81JyBjSvcrx4VLetWCg","y":"7gwJqaU6N8TP88--twjkwoB36f-pT3QsmI46nPhjO7M"}`
 
 * You'll need to note the Public domain name of your Cloudflare Workers application. Public domain names given by Cloudflare may
    look something like this: `<name>.<zone>.workers.dev`.
