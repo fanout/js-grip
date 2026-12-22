@@ -17,6 +17,7 @@ Authors: Katsuyuki Omuro <komuro@fastly.com>, Konstantin Bokarius <kon@fanout.io
 - The library uses WebCrypto instead of the `jose` package to sign and verify JWTs. Keys are `string`, `JsonWebKey`, `Uint8Array`, or `CryptoKey`. A Node.js `KeyObject` is no longer supported.
 - `PublishException` is replaced by `PublishError`, which extends `Error`.
 - Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
+- The type declarations need TypeScript 5.7 or later.
 
 For the full list and how to upgrade, see [CHANGELOG.md](CHANGELOG.md).
 
@@ -67,6 +68,7 @@ npm install @fanoutio/grip
 
 This library requires Node.js 22 or later, or another runtime that supports the Fetch API and WebCrypto.
 On Fastly Compute, it requires `@fastly/js-compute` 4.0 or later.
+The type declarations need TypeScript 5.7 or later.
 
 ## Usage
 

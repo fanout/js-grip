@@ -21,9 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `validateSig()` accepts only compact tokens (three parts) in strict base64url: no padding, no `+` or `/`, and no whitespace. It rejects a token that has a `crit` header parameter.
   - The `k` value of an `oct` JWK must be base64 or base64url. Other characters throw a `TypeError`.
   - Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
+- **Breaking:** The type declarations need TypeScript 5.7 or later.
 - **Breaking:** The publish functions throw `PublishError` instead of `PublishException`. `PublishError` extends `Error`, and has the same `message` and `context` fields. `JSON.stringify()` of the error does not include `message`. ([#57](https://github.com/fanout/js-grip/issues/57))
 - `validateSig()` supports HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512. PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them. On Fastly Compute, EdDSA needs `@fastly/js-compute` 4.1 or later, and PS256, PS384, and PS512 do not work.
-- `encodeWebSocketEvents()`, `concatUint8Arrays()`, and `decodeBytesFromBase64String()` return the new exported type `ArrayBufferBackedUint8Array`. Newer TypeScript versions accept it as a `Response` body, for example `new Response(encodeWebSocketEvents(events))`. The declaration files still work with TypeScript 5.0 and later.
+- `encodeWebSocketEvents()`, `concatUint8Arrays()`, and `decodeBytesFromBase64String()` return `Uint8Array<ArrayBuffer>`. Newer TypeScript versions accept it as a `Response` body, for example `new Response(encodeWebSocketEvents(events))`.
 
 ### Removed
 
@@ -46,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If you publish with `control_iss` and no `key` (or an empty `key`), set a `key` that is not empty. Publishing now rejects with a `PublishError`.
 - If you call `PemKey.getKeyLike()` or `JwkKey.getSecretOrKeyLike()`, use the new return types: `Promise<CryptoKey>` and `Promise<Uint8Array | CryptoKey>`.
 - Use Node.js 22 or later. On Fastly Compute, use `@fastly/js-compute` 4.0 or later.
+- If you use TypeScript, use TypeScript 5.7 or later.
 
 ## [4.6.2] - 2026-12-21
 
