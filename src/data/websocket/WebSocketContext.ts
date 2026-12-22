@@ -12,7 +12,30 @@ function encodeCloseCode(code: number) {
     return new Uint8Array([(value >> 8) & 0xff, value & 0xff]);
 }
 
-// Decodes a 2-byte big-endian unsigned integer.
+// The close code for a normal closure (RFC 6455, section 7.4.1).
+const NORMAL_CLOSURE = 1000;
+
+// Tells if the server can send the close code in a Close frame.
+// - RFC 6455, section 7.4.1: 1004 is reserved. 1005, 1006, and 1015 must not be sent.
+//   The server does not use 1010, because it can fail the WebSocket handshake instead.
+// - IANA WebSocket Close Code Number Registry: 1012, 1013, and 1014 are registered.
+//   1016-2999 are not assigned.
+// - RFC 6455, section 7.4.2: 0-999 are not used. 3000-3999 are for libraries, frameworks,
+//   and applications. 4000-4999 are for private use. Codes from 5000 are not defined.
+function isSendableCloseCode(code: number | null): code is number {
+    if (code == null) {
+        return false;
+    }
+    return (
+        (code >= 1000 && code <= 1003) ||
+        (code >= 1007 && code <= 1009) ||
+        (code >= 1011 && code <= 1014) ||
+        (code >= 3000 && code <= 4999)
+    );
+}
+
+// Decodes the first 2 bytes as a big-endian unsigned integer.
+// In the content of a CLOSE event, the close reason can follow these 2 bytes.
 function decodeCloseCode(octets: Uint8Array) {
     return (octets[0] << 8) | octets[1];
 }
@@ -49,9 +72,20 @@ export class WebSocketContext {
         this.accepted = true;
     }
 
-    close(code = 0) {
+    /**
+     * Closes the WebSocket connection: `getOutgoingEvents()` then includes a `CLOSE` event.
+     *
+     * The close code is chosen when `close()` runs. If you do not give a code, the close code
+     * that `recv()` has already read from the client (`closeCode`) is used. Thus, to send the
+     * close code of the client back, call `close()` after `recv()` returns `null`.
+     *
+     * @param code The close code to send. If you do not give a code, `closeCode` is used.
+     * If `closeCode` is `null`, or is a code that the server cannot send in a Close frame
+     * (for example 1005, 1006, or 1010), 1000 (normal closure) is used.
+     */
+    close(code?: number) {
         this.closed = true;
-        this.outCloseCode = code;
+        this.outCloseCode = code ?? (isSendableCloseCode(this.closeCode) ? this.closeCode : NORMAL_CLOSURE);
     }
 
     handleUpcomingPingsAndPongs() {
@@ -123,7 +157,7 @@ export class WebSocketContext {
 
         if (type === 'CLOSE') {
             const { content } = e;
-            if (content instanceof Uint8Array && content.length === 2) {
+            if (content instanceof Uint8Array && content.length >= 2) {
                 this.closeCode = decodeCloseCode(content);
             }
             return null;
@@ -183,7 +217,7 @@ export class WebSocketContext {
             events.push(event);
         }
         if (this.closed) {
-            events.push(new WebSocketEvent('CLOSE', encodeCloseCode(this.outCloseCode ?? 0)));
+            events.push(new WebSocketEvent('CLOSE', encodeCloseCode(this.outCloseCode ?? NORMAL_CLOSURE)));
         }
         return events;
     }
