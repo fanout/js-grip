@@ -55,7 +55,7 @@ export async function getJwsCryptoKey(
         if (isEmptySecret(cryptoKey)) {
             throw new Error('The key is an empty secret');
         }
-        return crypto.subtle.importKey('raw', cryptoKey, getImportAlgorithm(alg), false, [ usage ]);
+        return crypto.subtle.importKey('raw', cryptoKey as BufferSource, getImportAlgorithm(alg), false, [ usage ]);
     }
 
     if (typeof CryptoKey !== 'function' || !(cryptoKey instanceof CryptoKey)) {
