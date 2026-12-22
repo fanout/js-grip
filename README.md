@@ -10,6 +10,16 @@ Supported GRIP servers include:
 
 Authors: Katsuyuki Omuro <komuro@fastly.com>, Konstantin Bokarius <kon@fanout.io>
 
+## New for v5
+
+### Breaking changes
+
+- The library uses WebCrypto instead of the `jose` package to sign and verify JWTs. Keys are `string`, `JsonWebKey`, `Uint8Array`, or `CryptoKey`. A Node.js `KeyObject` is no longer supported.
+- `PublishException` is replaced by `PublishError`, which extends `Error`.
+- Requires Node.js 22 or later. On Fastly Compute, requires `@fastly/js-compute` 4.0 or later.
+
+For the full list and how to upgrade, see [CHANGELOG.md](CHANGELOG.md).
+
 ## New for v4
 
 ### Breaking changes
@@ -54,6 +64,9 @@ For detailed breaking changes, see the [detailed list](#detailed-breaking-change
 ```sh
 npm install @fanoutio/grip
 ```
+
+This library requires Node.js 22 or later, or another runtime that supports the Fetch API and WebCrypto.
+On Fastly Compute, it requires `@fastly/js-compute` 4.0 or later.
 
 ## Usage
 
@@ -133,11 +146,11 @@ GRIP proxy and its publishing endpoint. It has the following fields:
     the password.
 * `control_iss` - _string_ Used for authorization during publishing.
   * If the GRIP publishing endpoint allows [JSON Web Tokens](https://jwt.io/) for authorization, the publisher sets the `iss` claim of the JWT to this value.
-* `key` - _string_ or _Uint8Array_ or _[CryptoKey](https://developer.mozilla.org/en-US/docs/Web/API/CryptoKey)_ or
-  _[KeyObject](https://nodejs.org/api/crypto.html#class-keyobject)_ Used for authorization during publishing.
+* `key` - _string_ or _Uint8Array_ or _[CryptoKey](https://developer.mozilla.org/en-US/docs/Web/API/CryptoKey)_
+  Used for authorization during publishing.
   * If `control_iss` is also provided, if the GRIP publishing endpoint allows JSON Web Tokens for authorization, the publisher signs the JWT using this key.
   * If this is provided as a _string_, and `control_iss` is not provided, then if the GRIP publishing endpoint allows Bearer Tokens for authorization, the publisher uses this value as the Bearer token.
-* `verify_key` - _Uint8Array_ or _CryptoKey_ or _KeyObject_ Used for validating an incoming request.
+* `verify_key` - _Uint8Array_ or _CryptoKey_ Used for validating an incoming request.
   * If this value is set, then the `Grip-Sig` header is verified as a JWT using this key. 
 * `verify_iss` - _string_ Used for validating an incoming request.
   * If `verify_key` and this value are set, the `Grip-Sig` header is only considered to successfully verify
@@ -148,13 +161,13 @@ GRIP proxy and its publishing endpoint. It has the following fields:
 `key` and `verify_key` may also be provided as `string` or `Uint8Array` that
 encodes keys in PEM or JWK formats. See [More on Keys](#more-on-keys).
 
-> NOTE: If your origin application is running on Fastly Compute,
-> Fastly Compute does not support PEM-formatted keys.
+> NOTE: If your origin application is running on Fastly Compute, use `@fastly/js-compute` 4.0 or later.
+> Earlier versions do not support PEM-formatted keys.
 
 > NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
 > `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
-> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
+> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a `CryptoKey` whose `type` is `secret`.
+> - If `key` is a JWK object or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
 > - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
 
 #### Fastly Fanout as a GRIP proxy
@@ -291,8 +304,8 @@ and `isProxied` will be `true` if `Grip-Sig` is present, and `false` if it is no
 
 > NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
 > `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
-> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
+> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a `CryptoKey` whose `type` is `secret`.
+> - If `key` is a JWK object or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
 > - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
 
 ### Subscribing
@@ -437,7 +450,7 @@ await publisher.publishItems('news', [
 Notes:
 * A request that is larger than `maxRequestBytes` is split into more requests. See [Maximum request size](#maximum-request-size).
 * The requests go one after the other.
-* If a request fails, `publishItems` throws a `PublishException` and sends no more requests. The items in earlier requests are already published.
+* If a request fails, `publishItems` throws a `PublishError` and sends no more requests. The items in earlier requests are already published.
 * An empty list sends nothing.
 * Set `maxRequestBytes` to at least the size of your largest item.
 
@@ -767,18 +780,19 @@ Binary values for `key` and `verify_key` may be provided as `Uint8Array`, but th
 [base64-encoded strings](https://developer.mozilla.org/en-US/docs/Glossary/Base64). To do so, prefix the values with
 `base64:`, and the values will be converted to `Uint8Array` as they are read.
 
-They may also be provided as [CryptoKey](https://developer.mozilla.org/en-US/docs/Web/API/CryptoKey) or
-[KeyObject](https://nodejs.org/api/crypto.html#class-keyobject), which are runtime-specific key representations
-(CryptoKey in the browser and Web-interoperable runtimes, as well as KeyObject in Node.js). Refer to your platform's
-documentation to import keys of these types.
+They may also be provided as [CryptoKey](https://developer.mozilla.org/en-US/docs/Web/API/CryptoKey).
+Refer to your platform's documentation to import keys of this type.
+A Node.js [KeyObject](https://nodejs.org/api/crypto.html#class-keyobject) is not supported. Convert it to a
+CryptoKey, or export it in PEM or JWK format.
 
 They may also be provided as [JsonWebKey](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/importKey#json_web_key)
 objects (or JSON-stringified representations of `JsonWebKey` objects, or `Uint8Array` encodings of JSON-stringified
-representations of `JsonWebKey` objects). In these cases, they will be converted to CryptoKey or KeyObject as they are read.
+representations of `JsonWebKey` objects). In these cases, they will be converted to CryptoKey as they are read.
+A JWK can only do the operations that its `key_ops` and `use` fields allow.
 
 Finally, they may also be provided as PEM-encoded strings (or `Uint8Array` encodings of PEM-encoded strings):
 `key` as a PEM-encoded PKCS#8 private key, and `verify_key` as a PEM-encoded SPKI public key.
-In these cases, they will be converted to CryptoKey or KeyObject as they are read.
+In these cases, they will be converted to CryptoKey as they are read.
 
 Whitespace before and after PEM or JWK text is ignored (the rules of `String.prototype.trim()`).
 Text that starts with `-----BEGIN` but is not a SPKI `PUBLIC KEY` or a PKCS#8 `PRIVATE KEY` is not used as a secret.
@@ -786,13 +800,20 @@ It cannot verify or sign tokens.
 Key text that is a JSON object with no `kty` value (for example a JWK Set) is also not used as a secret. It cannot verify or sign tokens.
 Other text is a secret, with no change to its whitespace.
 
-> NOTE: If your origin application is running on Fastly Compute,
-> note that Fastly Compute does not support PEM-formatted keys.
+JWTs are signed and verified with [WebCrypto](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto).
+The supported algorithms are HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, and ES512.
+PS256, PS384, PS512, and EdDSA (Ed25519) work only if the runtime supports them. Node.js supports all of them.
+On Fastly Compute, EdDSA needs `@fastly/js-compute` 4.1 or later, and PS256, PS384, and PS512 do not work.
+ES256K and EdDSA with Ed448 are not supported.
+A PEM key with the RSA-PSS key type (`id-RSASSA-PSS`) is not supported. For an RSA key, use the RSA key type (`rsaEncryption`).
+
+> NOTE: If your origin application is running on Fastly Compute, use `@fastly/js-compute` 4.0 or later.
+> Earlier versions do not support PEM-formatted keys.
 
 > NOTE: For backwards-compatibility reasons, if `control_iss` is set, `verify_key` is not set, and `key` is provided,
 > `key` can also be the verify key:
-> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a secret `KeyObject` or `CryptoKey`.
-> - If `key` is a JWK object, a `KeyObject`, or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
+> - If `key` is a symmetric secret, `key` is the `verify_key` value. A symmetric secret is a string or bytes that are not key text, an `oct` JWK, or a `CryptoKey` whose `type` is `secret`.
+> - If `key` is a JWK object or a `CryptoKey` that is not a secret, there is no verify key. The same applies to text with nothing before it that is a PEM starting with `-----BEGIN PUBLIC KEY-----` or `-----BEGIN PRIVATE KEY-----`, or a JWK whose `kty` is not `oct`.
 > - In other cases, the verify key is empty, and no `Grip-Sig` is accepted as signed for this configuration. Examples: PEM text, or JWK text whose `kty` is not `oct`, with whitespace before it, a PEM type that is not supported, or JSON object text with no `kty` value.
 
 ### Detailed Breaking Changes

@@ -1,6 +1,6 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
-import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import * as jose from 'jose';
 import {
     evaluateGripSig,
@@ -10,6 +10,7 @@ import {
     loadKey,
     PemKey,
     Publisher,
+    PublishError,
     PublisherClient,
     validateSig,
     Item,
@@ -184,10 +185,27 @@ describe('loadKey key text detection', () => {
                     return new Response();
                 },
             });
-            await assert.rejects(client.publish('chan', new Item(new TestFormat())), {
-                message: 'PEM type not supported.',
+            await assert.rejects(client.publish('chan', new Item(new TestFormat())), (err) => {
+                assert.ok(err instanceof PublishError);
+                assert.strictEqual(err.message, 'Could not build the Authorization header: PEM type not supported.');
+                assert.strictEqual(err.context.statusCode, -1);
+                return true;
             });
             assert.strictEqual(fetchCalled, false);
+        });
+        it('makes PemKey.getKeyLike() throw PEM type not supported', async () => {
+            for (const c of unsupported()) {
+                for (const [ formName, value ] of keyForms(c.text)) {
+                    const loaded = loadKey(value);
+                    assert.ok(loaded instanceof PemKey, `${c.name}, ${formName}`);
+                    for (const alg of [ 'RS256', 'ES256' ]) {
+                        await assert.rejects(loaded.getKeyLike(alg), {
+                            name: 'Error',
+                            message: 'PEM type not supported.',
+                        }, `${c.name}, ${formName}, ${alg}`);
+                    }
+                }
+            }
         });
     });
 
@@ -306,12 +324,28 @@ describe('loadKey key text detection', () => {
                 assert.deepStrictEqual(await new Publisher(config).validateGripSig(token), { isProxied: true, needsSigned: true, isSigned: true }, formName);
             }
         });
-        it('has no verify key for a key that is not a secret and has no whitespace before it', () => {
-            const values: [ string, string | Uint8Array | JsonWebKey | KeyObject ][] = [
+        it('has the CryptoKey as the verify key for a secret CryptoKey', async () => {
+            const secret = textEncoder.encode('my secret');
+            const hmacKey = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, [ 'sign', 'verify' ]);
+            const token = await signHs256('my secret');
+            const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: hmacKey };
+            assert.strictEqual(getVerifyComponents(config)?.verifyKey, hmacKey);
+            assert.deepStrictEqual(await new Publisher(config).validateGripSig(token), { isProxied: true, needsSigned: true, isSigned: true });
+            assert.deepStrictEqual(await new Publisher(config).validateGripSig('not-a-jwt'), notSigned);
+        });
+        it('has no verify key for a key that is not a secret and has no whitespace before it', async () => {
+            const privateCryptoKey = await crypto.subtle.importKey(
+                'jwk',
+                SAMPLEKEY_RSA_PRIVATE_JWK,
+                { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+                false,
+                [ 'sign' ],
+            );
+            const values: [ string, string | Uint8Array | JsonWebKey | CryptoKey ][] = [
                 ...keyForms(`${SAMPLEKEY_RSA_PRIVATE_PEM}\n\n`).map(([ name, value ]) => [ `PKCS#8 PEM with newlines after it, ${name}`, value ] as [ string, string | Uint8Array ]),
                 ...keyForms(JSON.stringify(SAMPLEKEY_RSA_PRIVATE_JWK)).map(([ name, value ]) => [ `private RSA JWK text, ${name}`, value ] as [ string, string | Uint8Array ]),
                 [ 'private RSA JWK object', SAMPLEKEY_RSA_PRIVATE_JWK ],
-                [ 'private RSA KeyObject', createPrivateKey(SAMPLEKEY_RSA_PRIVATE_PEM) ],
+                [ 'private RSA CryptoKey', privateCryptoKey ],
             ];
             for (const [ name, value ] of values) {
                 const config = { control_uri: 'https://example.com/', control_iss: 'foo', key: value };
@@ -462,8 +496,11 @@ describe('loadKey key text detection', () => {
                                 return new Response();
                             },
                         });
-                        await assert.rejects(client.publish('chan', new Item(new TestFormat())), {
-                            message: 'JWK type not supported.',
+                        await assert.rejects(client.publish('chan', new Item(new TestFormat())), (err) => {
+                            assert.ok(err instanceof PublishError);
+                            assert.strictEqual(err.message, 'Could not build the Authorization header: JWK type not supported.');
+                            assert.strictEqual(err.context.statusCode, -1);
+                            return true;
                         }, `${c.name}, ${formName}, verify_iss ${verifyIss}`);
                         assert.strictEqual(fetchCalled, false, `${c.name}, ${formName}, verify_iss ${verifyIss}`);
                     }

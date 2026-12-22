@@ -2,7 +2,6 @@
 // getVerifyComponents() uses isSymmetricVerifyFallbackKey() to decide if key can be the verify key.
 // It then uses loadKey() to decide if key is a symmetric secret.
 
-import type * as jose from 'jose';
 import { decodeBytesFromBase64String } from './base64.js';
 
 const textDecoder = new TextDecoder();
@@ -32,9 +31,9 @@ function getJwkTextKty(text: string): unknown {
 // - Text that starts with '{' and is a JWK can be the verify key only if its kty is 'oct'.
 // - Any other string or Uint8Array can be the verify key.
 // - A JsonWebKey object can be the verify key only if its kty is 'oct'.
-// - Any other object can be the verify key only if its type is 'secret'.
+// - Any other object can be the verify key only if its type is 'secret' (for example a secret CryptoKey).
 // A string that starts with 'base64:' is decoded first. This throws if it is not valid base64.
-export function isSymmetricVerifyFallbackKey(key: string | JsonWebKey | Uint8Array | jose.KeyLike): boolean {
+export function isSymmetricVerifyFallbackKey(key: string | JsonWebKey | Uint8Array | CryptoKey): boolean {
     let value = key;
     if (typeof value === 'string' && value.startsWith('base64:')) {
         value = decodeBytesFromBase64String(value.slice(7));
@@ -70,5 +69,5 @@ export function isSymmetricVerifyFallbackKey(key: string | JsonWebKey | Uint8Arr
     if (kty != null) {
         return kty === 'oct';
     }
-    return (value as jose.KeyLike).type === 'secret';
+    return (value as CryptoKey).type === 'secret';
 }
