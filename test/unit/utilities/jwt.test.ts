@@ -1,8 +1,16 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';
 import * as jose from 'jose';
-import { createPrivateKey, createPublicKey, createSecretKey } from 'node:crypto';
-import { HttpStreamFormat, Item, JwkKey, PemKey, PublishError, PublisherClient, validateSig } from '../../../src/index.js';
+import {
+    constants as cryptoConstants,
+    createPrivateKey,
+    createPublicKey,
+    createSecretKey,
+    generateKeyPairSync,
+    sign as cryptoSign,
+    verify as cryptoVerify,
+} from 'node:crypto';
+import { HttpStreamFormat, Item, JwkKey, PemKey, Publisher, PublishError, PublisherClient, validateSig } from '../../../src/index.js';
 import {
     SAMPLEKEY_EC_PUBLIC_JWK,
     SAMPLEKEY_EC_PUBLIC_PEM,
@@ -519,5 +527,33 @@ describe('utilities/jwt #validateSig with no global CryptoKey', () => {
             Object.defineProperty(globalThis, 'CryptoKey', descriptor);
         }
         assert.strictEqual(typeof CryptoKey, 'function');
+    });
+});
+
+describe('utilities/jwt #validateSig with an RSA-PSS key type PEM', () => {
+    it('returns false for a PS256 token, and does not throw', async () => {
+        const pss = generateKeyPairSync('rsa-pss', { modulusLength: 2048 });
+        const pssPublicPem = pss.publicKey.export({ type: 'spki', format: 'pem' }) as string;
+        const header = Buffer.from(JSON.stringify({ alg: 'PS256' })).toString('base64url');
+        const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+        const signature = cryptoSign('sha256', Buffer.from(`${header}.${payload}`), {
+            key: pss.privateKey,
+            padding: cryptoConstants.RSA_PKCS1_PSS_PADDING,
+            saltLength: 32,
+        });
+        const token = `${header}.${payload}.${signature.toString('base64url')}`;
+
+        // The same token verifies with node:crypto, so only the key type makes the result false.
+        assert.ok(cryptoVerify('sha256', Buffer.from(`${header}.${payload}`), {
+            key: pss.publicKey,
+            padding: cryptoConstants.RSA_PKCS1_PSS_PADDING,
+            saltLength: 32,
+        }, signature));
+
+        assert.strictEqual(await validateSig(token, pssPublicPem), false);
+        assert.strictEqual(await validateSig(token, textEncoder.encode(pssPublicPem)), false);
+        assert.strictEqual(await validateSig(token, new PemKey(pssPublicPem)), false);
+        const publisher = new Publisher({ control_uri: 'https://example.com/', verify_key: pssPublicPem });
+        assert.deepStrictEqual(await publisher.validateGripSig(token), { isProxied: false, needsSigned: true, isSigned: false });
     });
 });
