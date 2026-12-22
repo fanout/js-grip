@@ -10,10 +10,10 @@ permissions:
 
 jobs:
   process-version:
-    uses: fastly/devex-reusable-workflows/.github/workflows/process-semver-v1.yml@main
+    uses: fastly/devex-reusable-workflows/.github/workflows/process-semver-v1.yml@310315bf4039f631efa55efd30e1b3c3609cd116 # main as of 2026-12-22
   publish_npm:
     needs: process-version
-    uses: fastly/devex-reusable-workflows/.github/workflows/publish-javascript-npmjs-v1.yml@main
+    uses: fastly/devex-reusable-workflows/.github/workflows/publish-javascript-npmjs-v1.yml@310315bf4039f631efa55efd30e1b3c3609cd116 # main as of 2026-12-22
     with:
       expected_pkg_name: "@fanoutio/grip"
       expected_pkg_version: ${{ needs.process-version.outputs.version }}
