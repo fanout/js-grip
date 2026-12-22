@@ -54,7 +54,7 @@ export class Jwt implements IAuth {
         return this._claim;
     }
 
-    getKey() {
+    getKey(): Uint8Array | CryptoKey | PemKey | JwkKey {
         return this._key;
     }
 }

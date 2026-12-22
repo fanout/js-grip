@@ -7,7 +7,7 @@ const textDecoder = new TextDecoder();
 // Encode the specified array of WebSocketEvent instances. The returned string
 // value should then be passed to a GRIP proxy in the body of an HTTP response
 // when using the WebSocket-over-HTTP protocol.
-export function encodeWebSocketEvents(events: IWebSocketEvent[]) {
+export function encodeWebSocketEvents(events: IWebSocketEvent[]): Uint8Array<ArrayBuffer> {
     const eventSegments: Uint8Array[] = [];
     const bufferNewLine = new Uint8Array([13, 10]);
     for (const e of events) {

@@ -7,7 +7,7 @@ export function encodeBytesToBase64String(bytes: Uint8Array) {
   return btoa(arr.join(''));
 }
 
-export function decodeBytesFromBase64String(str: string) {
+export function decodeBytesFromBase64String(str: string): Uint8Array<ArrayBuffer> {
   // If the base64 string contains '+', but the URL was built carelessly
   // without properly URL-encoding them to %2B, then at this point they
   // may have been replaced by ' '.

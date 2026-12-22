@@ -19,7 +19,7 @@ export class WebSocketEvent implements IWebSocketEvent {
     }
 
     // Get the event content.
-    getContent() {
+    getContent(): Uint8Array | string | null {
         return this.content;
     }
 }
