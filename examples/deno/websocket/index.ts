@@ -13,12 +13,12 @@ import { buildFanoutGripConfig } from '@fanoutio/grip/fastly-fanout';
 
 // Configure the Publisher.
 let gripConfig: string | IGripConfig = 'http://127.0.0.1:5561/';
-const gripUrl = Deno.env.GRIP_URL;
+const gripUrl = Deno.env.get('GRIP_URL');
 if (gripUrl) {
-    gripConfig = parseGripUri(gripUrl, { 'verify-key': Deno.env.GRIP_VERIFY_KEY });
+    gripConfig = parseGripUri(gripUrl, { 'verify-key': Deno.env.get('GRIP_VERIFY_KEY') });
 } else {
-    const fanoutServiceId = Deno.env.FANOUT_SERVICE_ID;
-    const fanoutApiToken = Deno.env.FANOUT_API_TOKEN;
+    const fanoutServiceId = Deno.env.get('FANOUT_SERVICE_ID');
+    const fanoutApiToken = Deno.env.get('FANOUT_API_TOKEN');
     if (fanoutServiceId != null && fanoutApiToken != null) {
         gripConfig = buildFanoutGripConfig({
             serviceId: fanoutServiceId,
@@ -94,7 +94,8 @@ async function handler(request: Request) {
 
         // Serialize the outgoing messages
         const events = wsContext.getOutgoingEvents();
-        const responseBody = encodeWebSocketEvents(events);
+        // Copy the bytes into a buffer type that `Response` accepts as a body in newer TypeScript versions
+        const responseBody = new Uint8Array(encodeWebSocketEvents(events));
 
         // Return the response
         return new Response(

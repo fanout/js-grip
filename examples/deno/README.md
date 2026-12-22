@@ -85,9 +85,9 @@ Additionally, in the example, the utility function `parseGripUri` is used to mer
 if it's required by the proxy.
 
 ```typescript
-const gripUrl = Deno.env.GRIP_URL;
+const gripUrl = Deno.env.get('GRIP_URL');
 if (gripUrl) {
-    gripConfig = parseGripUri(gripUrl, { 'verify-key': Deno.env.GRIP_VERIFY_KEY });
+    gripConfig = parseGripUri(gripUrl, { 'verify-key': Deno.env.get('GRIP_VERIFY_KEY') });
 }
 ```
 
@@ -96,8 +96,8 @@ are checked, and if present, they are used with the `buildFanoutGripConfig()` fu
 build the `gripConfig`.
 
 ```typescript
-const fanoutServiceId = Deno.env.FANOUT_SERVICE_ID;
-const fanoutApiToken = Deno.env.FANOUT_API_TOKEN;
+const fanoutServiceId = Deno.env.get('FANOUT_SERVICE_ID');
+const fanoutApiToken = Deno.env.get('FANOUT_API_TOKEN');
 if (fanoutServiceId != null && fanoutApiToken != null) {
     gripConfig = buildFanoutGripConfig({
         serviceId: fanoutServiceId,
