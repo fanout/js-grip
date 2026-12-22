@@ -75,3 +75,13 @@ npm (you can also delete the `.npmrc` file):
 ```
 npm install @fanoutio/grip
 ```
+
+For the Deno examples, do these steps in place of the `npm install` command:
+
+1. In `index.ts`, change the imports to `npm:@fanoutio/grip@^5` and
+   `npm:@fanoutio/grip@^5/fastly-fanout`.
+2. In `deno.json`, remove `"nodeModulesDir": "manual"`.
+3. Delete the `package.json`, `.npmrc` and `.gitignore` files, and the `node_modules` directory.
+
+The Deno examples need Deno 2.0 or newer. Deno Deploy does not use the
+`node_modules` directory, so a deployed example must use the `npm:` imports.

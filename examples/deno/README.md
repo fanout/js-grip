@@ -16,7 +16,7 @@ Each example can be run locally by running it alongside an instance of
 
 To run the examples locally, you'll need:
 
-* Deno - [installation instructions](https://docs.deno.com/runtime/manual#install-deno)
+* Deno 2.0 or newer - [installation instructions](https://docs.deno.com/runtime/manual#install-deno)
 * Node.js 22 or newer (to install the dependencies with `npm`)
 * Pushpin - [installation instructions](https://pushpin.org/docs/install/)
 
@@ -235,7 +235,7 @@ fastly compute publish --status-check-off
 Follow the steps provided by [Deno Deploy](https://dash.deno.com/account/overview) to set up your code to be deployed to
 Deno's platform.
 
-> NOTE: This platform installs the dependencies itself, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). To deploy, use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
+> NOTE: Deno Deploy does not use the `node_modules` directory of the example, so it cannot use the local `@fanoutio/grip` package. To deploy, use `@fanoutio/grip` from npm. See [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository), and the steps for Deno there.
 
 You'll want to deploy and keep in mind the following:
 
