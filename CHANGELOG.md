@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [unreleased]
+## [5.0.0] - 2026-12-22
 
 ### Changed
 
@@ -273,7 +273,8 @@ v 1.2.6 12-10-2017  - Implement workaround for parseGripUri.
 v 1.2.7 12-13-2017  - Clean package dir.
 
 
-[unreleased]: https://github.com/fanout/js-grip/compare/v4.6.2...HEAD
+[unreleased]: https://github.com/fanout/js-grip/compare/v5.0.0...HEAD
+[5.0.0]: https://github.com/fanout/js-grip/compare/v4.6.2...v5.0.0
 [4.6.2]: https://github.com/fanout/js-grip/compare/v4.6.1...v4.6.2
 [4.6.1]: https://github.com/fanout/js-grip/compare/v4.6.0...v4.6.1
 [4.6.0]: https://github.com/fanout/js-grip/compare/v4.5.1...v4.6.0
