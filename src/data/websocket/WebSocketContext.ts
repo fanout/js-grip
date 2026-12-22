@@ -15,6 +15,22 @@ function encodeCloseCode(code: number) {
 // The close code for a normal closure (RFC 6455, section 7.4.1).
 const NORMAL_CLOSURE = 1000;
 
+// Tells if an endpoint can send the close code in a Close frame.
+// - RFC 6455, section 7.4.1: 1004 is reserved. 1005, 1006, and 1015 must not be sent.
+// - IANA WebSocket Close Code Number Registry: 1012, 1013, and 1014 are registered.
+// - RFC 6455, section 7.4.2: 0-999 are not used. 3000-3999 are for libraries, frameworks,
+//   and applications. 4000-4999 are for private use. Codes from 5000 are not defined.
+function isSendableCloseCode(code: number | null): code is number {
+    if (code == null) {
+        return false;
+    }
+    return (
+        (code >= 1000 && code <= 1003) ||
+        (code >= 1007 && code <= 1014) ||
+        (code >= 3000 && code <= 4999)
+    );
+}
+
 // Decodes the first 2 bytes as a big-endian unsigned integer.
 // In the content of a CLOSE event, the close reason can follow these 2 bytes.
 function decodeCloseCode(octets: Uint8Array) {
@@ -57,12 +73,13 @@ export class WebSocketContext {
      * Closes the WebSocket connection: `getOutgoingEvents()` then includes a `CLOSE` event.
      *
      * @param code The close code to send. If you do not give a code, the close code that
-     * the client sent (`closeCode`) is used. If the client did not send a close code,
+     * the client sent (`closeCode`) is used. If the client did not send a close code, or
+     * sent a code that an endpoint must not send in a Close frame (for example 1005 or 1006),
      * 1000 (normal closure) is used.
      */
     close(code?: number) {
         this.closed = true;
-        this.outCloseCode = code ?? this.closeCode ?? NORMAL_CLOSURE;
+        this.outCloseCode = code ?? (isSendableCloseCode(this.closeCode) ? this.closeCode : NORMAL_CLOSURE);
     }
 
     handleUpcomingPingsAndPongs() {
