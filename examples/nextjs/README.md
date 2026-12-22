@@ -218,6 +218,8 @@ fastly compute publish --status-check-off
 Follow the steps provided by [Vercel](https://vercel.com/docs/frameworks/nextjs) to set up your code to be deployed to
 Vercel's platform.
 
+> NOTE: This platform installs the dependencies itself, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). To deploy, use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
+
 You'll want to deploy and keep in mind the following:
 
 * You need to set up [environment variables](https://nextjs.org/docs/app/building-your-application/configuring/environment-variables) for your

@@ -233,6 +233,8 @@ fastly compute publish --status-check-off
 
 The steps below are for Glitch, but you may run the example code on any publicly accessible Node.js server.
 
+> NOTE: This platform installs the dependencies itself, so it cannot use the local `@fanoutio/grip` package (`file:../../..`). To deploy, use `@fanoutio/grip` from npm, as described in [Copying an example out of this repository](../README.md#copying-an-example-out-of-this-repository).
+
 1. If you don't already have a Glitch account, [sign up for a free account](https://glitch.com/signin).
 
 2. Navigate to `glitch.new/blank`. This will start a new project with a blank template.
